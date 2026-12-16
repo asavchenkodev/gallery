@@ -1,0 +1,209 @@
+[
+  {
+    "id": "ArmChair_01",
+    "type": "model",
+    "name": "Arm Chair 01",
+    "author": "Kirill Sannikov",
+    "source": "Poly Haven",
+    "url": "https://polyhaven.com/a/ArmChair_01",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "Ottoman_01",
+    "type": "model",
+    "name": "Ottoman 01",
+    "author": "Caspian Fortune",
+    "source": "Poly Haven",
+    "url": "https://polyhaven.com/a/Ottoman_01",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "ceramic_vase_01",
+    "type": "model",
+    "name": "Ceramic Vase 01",
+    "author": "James Ray Cock",
+    "source": "Poly Haven",
+    "url": "https://polyhaven.com/a/ceramic_vase_01",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "ceramic_vase_03",
+    "type": "model",
+    "name": "Ceramic Vase 03",
+    "author": "James Ray Cock",
+    "source": "Poly Haven",
+    "url": "https://polyhaven.com/a/ceramic_vase_03",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "coffee_table_round_01",
+    "type": "model",
+    "name": "Coffee Table Round 01",
+    "author": "Ulan Cabanilla",
+    "source": "Poly Haven",
+    "url": "https://polyhaven.com/a/coffee_table_round_01",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "marble_bust_01",
+    "type": "model",
+    "name": "Marble Bust 01",
+    "author": "Rico Cilliers",
+    "source": "Poly Haven",
+    "url": "https://polyhaven.com/a/marble_bust_01",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "mid_century_lounge_chair",
+    "type": "model",
+    "name": "Mid Century Lounge Chair",
+    "author": "Kuutti Siitonen",
+    "source": "Poly Haven",
+    "url": "https://polyhaven.com/a/mid_century_lounge_chair",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "modern_coffee_table_01",
+    "type": "model",
+    "name": "Modern Coffee Table 01",
+    "author": "Amin",
+    "source": "Poly Haven",
+    "url": "https://polyhaven.com/a/modern_coffee_table_01",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "potted_plant_01",
+    "type": "model",
+    "name": "Potted Plant 01",
+    "author": "Rico Cilliers",
+    "source": "Poly Haven",
+    "url": "https://polyhaven.com/a/potted_plant_01",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "potted_plant_02",
+    "type": "model",
+    "name": "Potted Plant 02",
+    "author": "Rico Cilliers",
+    "source": "Poly Haven",
+    "url": "https://polyhaven.com/a/potted_plant_02",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "potted_plant_04",
+    "type": "model",
+    "name": "Potted Plant 04",
+    "author": "James Ray Cock",
+    "source": "Poly Haven",
+    "url": "https://polyhaven.com/a/potted_plant_04",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "side_table_01",
+    "type": "model",
+    "name": "Side Table 01",
+    "author": "James Ray Cock",
+    "source": "Poly Haven",
+    "url": "https://polyhaven.com/a/side_table_01",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "sofa_02",
+    "type": "model",
+    "name": "Sofa 02",
+    "author": "Kirill Sannikov",
+    "source": "Poly Haven",
+    "url": "https://polyhaven.com/a/sofa_02",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "vintage_oil_lamp",
+    "type": "model",
+    "name": "Vintage Oil Lamp",
+    "author": "Monsta3D",
+    "source": "Poly Haven",
+    "url": "https://polyhaven.com/a/vintage_oil_lamp",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "wooden_display_shelves_01",
+    "type": "model",
+    "name": "Wooden Display Shelves 01",
+    "author": "James Ray Cock",
+    "source": "Poly Haven",
+    "url": "https://polyhaven.com/a/wooden_display_shelves_01",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "Plaster001",
+    "type": "texture",
+    "name": "Plaster 001",
+    "author": "Lennart Demes (ambientCG)",
+    "source": "ambientCG",
+    "url": "https://ambientcg.com/view?id=Plaster001",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "PaintedPlaster017",
+    "type": "texture",
+    "name": "Painted Plaster 017",
+    "author": "Lennart Demes (ambientCG)",
+    "source": "ambientCG",
+    "url": "https://ambientcg.com/view?id=PaintedPlaster017",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "Concrete034",
+    "type": "texture",
+    "name": "Concrete 034",
+    "author": "Lennart Demes (ambientCG)",
+    "source": "ambientCG",
+    "url": "https://ambientcg.com/view?id=Concrete034",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "Bricks105",
+    "type": "texture",
+    "name": "Bricks 105",
+    "author": "Lennart Demes (ambientCG)",
+    "source": "ambientCG",
+    "url": "https://ambientcg.com/view?id=Bricks105",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "Tiles107",
+    "type": "texture",
+    "name": "Tiles 107",
+    "author": "Lennart Demes (ambientCG)",
+    "source": "ambientCG",
+    "url": "https://ambientcg.com/view?id=Tiles107",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "WoodFloor062",
+    "type": "texture",
+    "name": "Wood Floor 062",
+    "author": "Lennart Demes (ambientCG)",
+    "source": "ambientCG",
+    "url": "https://ambientcg.com/view?id=WoodFloor062",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "Tiles040",
+    "type": "texture",
+    "name": "Tiles 040",
+    "author": "Lennart Demes (ambientCG)",
+    "source": "ambientCG",
+    "url": "https://ambientcg.com/view?id=Tiles040",
+    "license": "CC0 1.0"
+  },
+  {
+    "id": "wooden_panels",
+    "type": "texture",
+    "name": "Wooden Panels",
+    "author": "Dimitrios Savva",
+    "source": "Poly Haven",
+    "url": "https://polyhaven.com/a/wooden_panels",
+    "license": "CC0 1.0"
+  }
+]
