@@ -9,9 +9,9 @@ export function VisitUI() {
   const resume = useStore((s) => s.resumeHint);
   return (
     <>
-      {locked && <div className="crosshair" />}
-      {locked && grab && <div className="look-hint">Look at a wall · click to hang · E to put back</div>}
-      {locked && !grab && hover && <div className="look-hint">Click to view · E to move</div>}
+      {locked && !viewer && <div className="crosshair" />}
+      {locked && !viewer && grab && <div className="look-hint">Look at a wall · click to hang · E to put back</div>}
+      {locked && !viewer && !grab && hover && <div className="look-hint">Click to view · E to move</div>}
       {!locked && !viewer && (resume ? <ResumeHint /> : <PauseMenu />)}
       {viewer && <Viewer id={viewer} />}
     </>
@@ -83,7 +83,7 @@ function Viewer({ id }: { id: string }) {
   /** Close and keep walking. Works from a click or key press. */
   const close = () => {
     useStore.getState().set({ viewerId: null });
-    walkOn();
+    if (!document.pointerLockElement) walkOn();
   };
 
   useEffect(() => {
@@ -117,7 +117,7 @@ function Viewer({ id }: { id: string }) {
         {e.note && <p>{e.note}</p>}
         <div style={{ marginTop: 20 }}>
           {back && <button onClick={() => setFlipped(!flipped)}>Flip (F)</button>}
-          <button onClick={close}>Close (Space)</button>
+          <button onClick={close}>Close (click or Space)</button>
         </div>
       </div>
     </div>

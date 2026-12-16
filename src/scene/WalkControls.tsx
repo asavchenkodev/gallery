@@ -141,11 +141,13 @@ export function WalkControls() {
         s.undo();
         s.set({ grabId: null });
       }
+      // Esc in the postcard view: close it and show a small hint, not the menu.
+      if (!locked && s.viewerId) s.set({ viewerId: null, resumeHint: true });
       s.set(locked ? { locked, resumeHint: false } : { locked });
       if (!locked) keys.current.clear();
     };
     const move = (e: MouseEvent) => {
-      if (document.pointerLockElement !== el) return;
+      if (document.pointerLockElement !== el || useStore.getState().viewerId) return;
       const { mouseSpeed, invertY } = useStore.getState().walk;
       const k = 0.0022 * mouseSpeed * (camera instanceof THREE.PerspectiveCamera ? camera.fov / FOV : 1); // slower when zoomed
       look.current.yaw -= e.movementX * k;
@@ -157,19 +159,22 @@ export function WalkControls() {
       if (e.button === 2) zoom.current = true; // hold right button to look closer
       if (e.button !== 0) return;
       const s = useStore.getState();
+      // The mouse stays locked while a postcard is open, so the browser does not show its notice again.
+      if (s.viewerId) return s.set({ viewerId: null });
       if (s.grabId) {
         s.set({ grabId: null }); // hang it here
         return;
       }
       if (s.hoverId) {
+        keys.current.clear();
         s.set({ viewerId: s.hoverId });
-        document.exitPointerLock();
       }
     };
     const kd = (e: KeyboardEvent) => {
       if (document.pointerLockElement !== el) return;
-      keys.current.add(e.code);
       const s = useStore.getState();
+      if (s.viewerId) return; // the postcard view handles its own keys
+      keys.current.add(e.code);
       if (e.code === 'KeyE') {
         if (s.grabId) {
           s.undo(); // put it back where it was
