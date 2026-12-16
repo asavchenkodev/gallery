@@ -443,6 +443,8 @@ export function BuildControls() {
     const t2 = useStore.getState().cam;
     c.x += (t2.x - c.x) * a;
     c.z += (t2.z - c.z) * a;
+    // Turn the short way. Without this, a big yaw from Visit made the view spin many times.
+    c.yaw = t2.yaw + wrapAngle(c.yaw - t2.yaw);
     c.yaw += (t2.yaw - c.yaw) * a;
     c.dist += (t2.dist - c.dist) * a;
     c.y += (levelY(s.museum!, s.level) - c.y) * a;
@@ -584,6 +586,11 @@ export function rotateSelected() {
 }
 
 /** The next view angle along the x or z axis, turning left (-1) or right (1). */
+/** Angle in the range -PI..PI. */
+export function wrapAngle(a: number) {
+  return a - Math.PI * 2 * Math.round(a / (Math.PI * 2));
+}
+
 export function nextAxis(yaw: number, dir: -1 | 1) {
   const q = Math.PI / 2;
   const k = yaw / q;

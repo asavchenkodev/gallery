@@ -8,6 +8,7 @@ import { getMuseum, useStore } from '../store';
 import { blocked, groundAt, holeRails, stairShape, levelHeight, levelY, lv, MAX_LEVELS, walkSurfaces } from '../levels';
 import { exhibitSize, findPick, pickHits } from './Exhibits';
 import type { Museum, Point } from '../types';
+import { wrapAngle } from './BuildControls';
 
 const EYE = 1.6;
 const WALK = 3.2;
@@ -148,9 +149,11 @@ export function WalkControls() {
     };
     const move = (e: MouseEvent) => {
       if (document.pointerLockElement !== el || useStore.getState().viewerId) return;
+      // Browsers sometimes send one huge jump (often right after the mouse is locked). Skip it.
+      if (Math.abs(e.movementX) > 250 || Math.abs(e.movementY) > 250) return;
       const { mouseSpeed, invertY } = useStore.getState().walk;
       const k = 0.0022 * mouseSpeed * (camera instanceof THREE.PerspectiveCamera ? camera.fov / FOV : 1); // slower when zoomed
-      look.current.yaw -= e.movementX * k;
+      look.current.yaw = wrapAngle(look.current.yaw - e.movementX * k);
       look.current.pitch -= e.movementY * k * (invertY ? -1 : 1);
       look.current.pitch = Math.max(-1.45, Math.min(1.45, look.current.pitch));
     };
