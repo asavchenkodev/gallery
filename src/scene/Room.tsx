@@ -238,7 +238,9 @@ function ceilingGeometry(m: Museum, depth: number, level: number) {
   s.lineTo(x0, -z0);
   const lights: Skylight[] = [];
   const holes = (m.stairs ?? []).filter((st) => st.level === level).map((st) => stairShape(st, m).box);
-  for (const r of holes) s.holes.push(rectPath(r));
+  // The hole is 1 cm wider than the hole in the floor above. Its sides then hide inside that floor and do not flicker.
+  const G = 0.01;
+  for (const r of holes) s.holes.push(rectPath({ x0: r.x0 - G, z0: r.z0 - G, x1: r.x1 + G, z1: r.z1 + G }));
   for (const k of m.skylights) {
     if (lv(k) !== level) continue;
     const hx = k.kind === 'round' ? k.width / 2 : k.width / 2;
@@ -410,7 +412,7 @@ export function Lighting({ visit }: { visit: boolean }) {
         castShadow
         shadow-mapSize={[2048, 2048]}
         shadow-bias={-0.0004}
-        shadow-normalBias={0.03}
+        shadow-normalBias={0.05}
       />
       {Array.from({ length: SPOTS }, (_, i) => (
         <spotLight
