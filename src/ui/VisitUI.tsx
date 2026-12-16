@@ -1,3 +1,4 @@
+import { lockMouse } from '../pointerLock';
 import { useEffect, useState } from 'react';
 import { useStore } from '../store';
 
@@ -21,7 +22,7 @@ export function VisitUI() {
 /** Lock the mouse to walk again. Must run inside a click or key press. */
 function walkOn() {
   const c = document.querySelector('canvas');
-  if (c) Promise.resolve(c.requestPointerLock()).catch(() => {});
+  if (c) lockMouse(c);
 }
 
 /** After Esc in the postcard view: a small hint, not the whole menu. */
