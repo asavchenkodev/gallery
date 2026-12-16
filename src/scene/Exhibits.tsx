@@ -25,7 +25,7 @@ export function useImageTexture(url: string | undefined) {
       t.anisotropy = 8;
       texCache.set(url, t);
       if (alive) setTex(t);
-    });
+    }, undefined, () => console.warn('Image did not load', url));
     return () => {
       alive = false;
     };
@@ -65,6 +65,7 @@ export function pickHits(hits: THREE.Intersection[]) {
   return out;
 }
 
+const LOADING = '#c9c4ba'; // soft gray while the image loads
 const FRAME_COLORS = { black: '#1f1d1b', white: '#f4f3ef', oak: '#a2774c', none: '#ffffff' };
 
 function PoseGroup({ pose, children }: { pose: Pose; children: ReactNode }) {
@@ -113,7 +114,9 @@ export function ExhibitMesh({ e, ghost = false, hovered = false, selected = fals
         )}
         <mesh position={[0, 0, front + 0.01]} userData={pick}>
           <planeGeometry args={[e.width, o.imgH]} />
-          <meshStandardMaterial map={tex} color={tex ? '#fff' : '#ddd'} roughness={0.55} transparent={ghost} opacity={ghost ? 0.75 : 1} polygonOffset polygonOffsetFactor={-2} />
+          {/* The key makes a new material when the image is ready. Three.js does not switch a material
+              from "no image" to "image" by itself, so the postcard stayed plain on slow PCs. */}
+          <meshStandardMaterial key={tex ? tex.uuid : 'loading'} map={tex} color={tex ? '#fff' : LOADING} roughness={0.55} transparent={ghost} opacity={ghost ? 0.75 : 1} polygonOffset polygonOffsetFactor={-2} />
         </mesh>
         {showLabel && (
           <mesh position={[o.w / 2 + 0.16, -o.h / 2 + 0.07, 0.006]} userData={pick}>
