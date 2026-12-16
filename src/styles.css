@@ -104,11 +104,14 @@ label { display: block; color: var(--muted); font-size: 12px; margin: 10px 0 4px
 
 .catalog { left: 12px; right: 12px; bottom: 12px; height: 270px; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; }
 .catalog .head { display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; overflow-x: auto; }
-.catalog .head .grow { flex: 1; }
+.catalog .head .grow { flex: 1; min-width: 8px; }
+.catalog .head > * { flex: none; }
+.catalog .head button { white-space: nowrap; }
 .catalog .head .chip { white-space: nowrap; }
 .catalog .seg button { white-space: nowrap; padding: 5px 10px; }
 .row-tiles { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); grid-auto-rows: 108px; gap: 6px; overflow-y: auto; align-content: start; }
-.row-tiles.cards { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); grid-auto-rows: auto; }
+.row-tiles.cards { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); grid-auto-rows: 105px; }
+.row-tiles.cards .thumb { aspect-ratio: auto; height: 100%; }
 .row-tiles .tile { justify-content: center; }
 .row-tiles .tile span { line-height: 1.2; max-height: 2.4em; overflow: hidden; }
 .row-tiles .tile.add { border-style: dashed; color: var(--muted); }

@@ -137,7 +137,6 @@ function PostcardTab({ q, setQ }: { q: string; setQ: (q: string) => void }) {
     <div className="panel catalog">
       <div className="head">
         <Tabs />
-        <span className="muted small">Drag a postcard onto a wall, table or case, or click it and then click where it goes.</span>
         <div className="grow" />
         <button onClick={() => { savePreview(); s.set({ screen: 'library', libraryBack: 'build', selected: null }); }}>Open full library</button>
         <button className="primary" onClick={() => file.current?.click()}>Add images</button>
