@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { clampOpening, onWall, OPENING_DEFAULTS, wallLength } from '../geometry';
 import { db } from '../db';
 import { ASSET_BY_ID, FINISH_LABELS, OBJECT_NAMES, SIGN_COLORS, SIGN_DEFAULTS } from '../catalog';
-import { deletePostcard, exportMuseum, saveWallStyle, setBackImage, styleProps, updatePostcard, uploadCards } from '../library';
+import { exportMuseum, saveWallStyle, setBackImage, styleProps, updatePostcard, uploadCards } from '../library';
 import { WallStylePicker } from './Pickers';
 import { Catalog } from './Catalog';
 import { levelLinks, lv, MAX_LEVELS, stairProblems, STAIR_KINDS } from '../levels';
@@ -66,7 +66,6 @@ export function BuildUI() {
     >
       <div style={{ pointerEvents: 'auto' }}>
         <Tools />
-        <Collection />
         <Props />
         <Catalog />
         <Hint />
@@ -151,8 +150,6 @@ export async function savePreview() {
 function Tools() {
   const tool = useStore((s) => s.tool);
   const setTool = useStore((s) => s.setTool);
-  const open = useStore((s) => s.cardsOpen);
-  const set = useStore((s) => s.set);
   const btn = (t: (typeof MODES)[number]) => (
     <button key={t.id} className={`tool ${tool === t.id ? 'on' : ''}`} data-tip={t.tip} onClick={() => setTool(t.id)}>
       <Icon name={t.id} />
@@ -164,11 +161,6 @@ function Tools() {
       {MODES.map(btn)}
       <div className="sep" />
       {DRAW.map(btn)}
-      <div className="sep" />
-      <button className={`tool ${open ? 'on' : ''}`} data-tip="Your postcards (P)" onClick={() => set({ cardsOpen: !open })}>
-        <Icon name="cards" />
-        Cards
-      </button>
       <div className="sep" />
       <Floors />
     </div>
@@ -491,62 +483,6 @@ function ExhibitProps({ e, edit }: { e: Exhibit; edit: (fn: (m: Museum) => void)
       </div>
       <input ref={back} type="file" accept="image/png,image/jpeg" hidden onChange={(ev) => { setBackImage(card.id, ev.target.files?.[0] ?? null); ev.target.value = ''; }} />
     </>
-  );
-}
-
-// ---------- Postcard library (left) ----------
-
-function Collection() {
-  const s = useStore();
-  const file = useRef<HTMLInputElement>(null);
-  const [q, setQ] = useState('');
-  const [confirm, setConfirm] = useState<string | null>(null);
-  if (!s.cardsOpen) return null;
-  const cards = Object.values(s.postcards).filter((c) => !q || [c.title, c.place, c.date, ...c.tags].join(' ').toLowerCase().includes(q.toLowerCase()));
-  const used = (id: string) => s.museum!.exhibits.some((e) => e.postcardId === id);
-  return (
-    <div className="panel cards-panel">
-      <div className="head">
-        <b>Postcards</b>
-        <div className="grow" />
-        <button className="ghost icon-btn" data-tip-left="Open the full library" onClick={() => { savePreview(); s.set({ screen: 'library', libraryBack: 'build', selected: null }); }}>
-          ↗
-        </button>
-      </div>
-      <input type="text" placeholder="Search or tag" value={q} onChange={(e) => setQ(e.target.value)} />
-      <button className="primary" onClick={() => file.current?.click()}>Add images</button>
-      <input ref={file} type="file" multiple accept="image/png,image/jpeg" hidden onChange={(e) => { uploadCards([...(e.target.files ?? [])]); e.target.value = ''; }} />
-      <div className="muted small">Drag one onto a wall, table or case. Or click it, then click where it goes.</div>
-      {cards.length ? (
-        <div className="thumbs">
-          {cards.map((c) => (
-            <div
-              key={c.id}
-              className={`thumb ${s.placeCardId === c.id ? 'on' : ''}`}
-              draggable
-              onDragStart={(e) => {
-                e.dataTransfer.setData('text/museum-image', c.id);
-                e.dataTransfer.effectAllowed = 'copy';
-                s.set({ placeCardId: c.id });
-              }}
-              onClick={() => s.set({ tool: 'postcard', placeCardId: c.id, selected: null })}
-              onMouseLeave={() => confirm === c.id && setConfirm(null)}
-              title={c.title}
-            >
-              <img src={s.images[c.frontImageId]?.thumb} draggable={false} />
-              {used(c.id) && <span className="used">in use</span>}
-              {confirm === c.id ? (
-                <button className="x danger" style={{ display: 'block' }} onClick={(e) => { e.stopPropagation(); deletePostcard(c.id); }}>Delete everywhere?</button>
-              ) : (
-                <button className="x" title="Delete" onClick={(e) => { e.stopPropagation(); setConfirm(c.id); }}>×</button>
-              )}
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="dropzone">{q ? 'Nothing found' : 'Drop PNG or JPG postcards here'}</div>
-      )}
-    </div>
   );
 }
 

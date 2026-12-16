@@ -120,8 +120,15 @@ async function starterMuseum(): Promise<Museum> {
   );
   m.skylights.push(
     { id: uid(), kind: 'grid', center: { x: 0, z: -1 }, width: 5, depth: 4 },
-    { id: uid(), kind: 'round', center: { x: 10, z: 0 }, width: 3.5, depth: 3.5 },
   );
+
+  // Floor 2: a quiet room over room 2, up a spiral stair
+  const SAGE = '#e3e6dc';
+  const upper = roomWalls({ x: 6, z: -4 }, { x: 14, z: 4 }, SAGE).map((w) => ({ ...w, level: 1 }));
+  m.walls.push(...upper);
+  m.openings.push({ id: uid(), wallId: upper[1].id, kind: 'window', offset: 4, width: 2.4, height: 1.5, sill: 0.9 });
+  m.skylights.push({ id: uid(), kind: 'round', center: { x: 9, z: -1 }, width: 3, depth: 3, level: 1 });
+  m.stairs = [{ id: uid(), level: 0, kind: 'spiral', x: 12.5, z: 2.5, angle: 0, width: 1 }];
   // dark concrete floor in room 2
   const cells: string[] = [];
   for (let x = 12; x < 28; x++) for (let z = -8; z < 8; z++) cells.push(`${x},${z}`);
@@ -132,12 +139,17 @@ async function starterMuseum(): Promise<Museum> {
     { id: uid(), kind: 'cat', x: 0.4, z: -1, angle: 0.6 },
     { id: uid(), kind: 'bench', x: 10, z: 1.5, angle: 0 },
     { id: uid(), kind: 'plant', x: -5.3, z: -4.3, angle: 0 },
-    { id: uid(), kind: 'plant', x: 13.3, z: 3.3, angle: 1 },
+    { id: uid(), kind: 'plant', x: 6.8, z: 3.3, angle: 1 },
+    { id: uid(), kind: 'asset', assetId: 'mid_century_lounge_chair', x: 8, z: 2.2, angle: 0.5, level: 1 },
+    { id: uid(), kind: 'asset', assetId: 'side_table_01', x: 9.2, z: 2.8, angle: 0, level: 1 },
+    { id: uid(), kind: 'asset', assetId: 'potted_plant_01', x: 6.8, z: -3.2, angle: 0, level: 1 },
+    { id: uid(), kind: 'rug', x: 8.6, z: 1.6, angle: 0, level: 1 },
+    { id: uid(), kind: 'sitting-cat', x: 9.6, z: 1.4, angle: -0.6, level: 1 },
     { id: uid(), kind: 'pedestal', x: -4.5, z: 1.5, angle: 0 },
   );
   m.spawn = { x: -4.5, z: -3.8, angle: -0.75 * Math.PI }; // corner, looking into the hall
 
-  const titles = ['Lisbon tram', 'Lake at dawn', 'Old harbour', 'Hills in June', 'Night train', 'Sea of clouds', 'Quiet village'];
+  const titles = ['Lisbon tram', 'Lake at dawn', 'Old harbour', 'Hills in June', 'Night train', 'Sea of clouds', 'Quiet village', 'Mountain hut', 'Snowy street', 'Evening port'];
   const places: [Wall, number, Point][] = [
     [hall[0], 3, { x: 0, z: 0 }],
     [hall[0], 6, { x: 0, z: 0 }],
@@ -146,6 +158,9 @@ async function starterMuseum(): Promise<Museum> {
     [display, 1.5, { x: 0, z: 0 }],
     [east[1], 2.5, { x: 10, z: 0 }],
     [east[1], 5.5, { x: 10, z: 0 }],
+    [upper[0], 3, { x: 10, z: 0 }],
+    [upper[0], 5.5, { x: 10, z: 0 }],
+    [upper[3], 4, { x: 10, z: 0 }],
   ];
   for (let i = 0; i < places.length; i++) {
     const [w, offset, inside] = places[i];
@@ -185,6 +200,7 @@ async function starterMuseum(): Promise<Museum> {
   }
   m.plaques.push(
     { id: uid(), text: 'Postcards from my travels', style: 'title', color: '#3a3632', width: 2.6, placement: { kind: 'wall', wallId: hall[0].id, side: 'left', offset: 6, height: 2.55 } },
+    { id: uid(), text: 'Upstairs: the quiet room', style: 'title', color: '#3a3632', width: 2.6, placement: { kind: 'wall', wallId: upper[0].id, side: projectToWall(upper[0], { x: 10, z: 0 }).side, offset: 4.25, height: 2.55 } },
     { id: uid(), text: 'Welcome! Walk around and click a postcard to see it closer.', style: 'label', color: '#f4f1ea', width: 0.4, placement: { kind: 'table', hostId: stand.id, x: 0, z: 0, angle: 0 } },
   );
   return m;

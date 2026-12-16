@@ -21,7 +21,7 @@ export interface WalkSettings {
 }
 
 export type WallView = 'full' | 'cut' | 'low';
-export type CatalogTab = 'openings' | 'objects' | 'stairs' | 'signs' | 'ceiling' | 'floors' | 'walls';
+export type CatalogTab = 'postcards' | 'openings' | 'objects' | 'stairs' | 'signs' | 'ceiling' | 'floors' | 'walls';
 
 interface State {
   screen: 'home' | 'build' | 'visit' | 'library';
@@ -54,7 +54,6 @@ interface State {
   hover: Selection;
   wallView: WallView;
   /** Left postcard library panel is open. */
-  cardsOpen: boolean;
   /** Text, arrow and color for new signs (set by Copy). null = default look. */
   signLook: { text: string; arrow: SignArrow; color: string } | null;
   /** Floor of the building you build on. 0 = ground floor. */
@@ -121,11 +120,10 @@ export const useStore = create<State>((set, get) => ({
   selected: null,
   hover: null,
   wallView: 'full',
-  cardsOpen: true,
   level: 0,
   stairKind: 'straight',
   signLook: null,
-  catalogTab: 'objects',
+  catalogTab: 'postcards',
 
   cam: { x: 0, z: 0, yaw: Math.PI / 4, dist: 18 },
 

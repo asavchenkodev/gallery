@@ -65,7 +65,11 @@ function draw(key: string, dir: THREE.Vector3, content: () => ReactNode, prepare
         camera: { fov: 30 },
       });
     }
-    const url = await new Promise<string>((ok) => root!.render(<Snap key={key} dir={dir} onDone={ok}>{content()}</Snap>));
+    // Give up after 5 s, so one broken picture does not stop all others.
+    const url = await new Promise<string>((ok, fail) => {
+      setTimeout(() => fail(new Error('Preview took too long')), 5000);
+      root!.render(<Snap key={key} dir={dir} onDone={ok}>{content()}</Snap>);
+    });
     mem.set(key, url);
     try {
       localStorage.setItem(STORE + key, url);

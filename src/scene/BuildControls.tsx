@@ -62,6 +62,20 @@ export function BuildControls() {
     }
     return null;
   };
+  /** A thing on a lower floor under the pointer: its floor and pick. */
+  const lowerPick = () => {
+    for (const h of hits()) {
+      let o: THREE.Object3D | null = h.object;
+      let pick = null;
+      while (o) {
+        pick ??= o.userData?.pick ?? null;
+        if (o.userData?.lowerLevel != null) return pick ? { level: o.userData.lowerLevel as number, pick } : null;
+        if (o.userData?.noPick) break;
+        o = o.parent;
+      }
+    }
+    return null;
+  };
   const wallHit = () => {
     for (const h of hits()) {
       const p = findPick(h.object);
@@ -195,6 +209,13 @@ export function BuildControls() {
         }
         case 'select': {
           const p = firstPick();
+          const low = p ? null : lowerPick();
+          if (low) {
+            // Clicked a thing on a lower floor: go to that floor and select it.
+            const sel = asSelection(low.pick);
+            s.set({ level: low.level, selected: sel });
+            return;
+          }
           if (!p || p.pick.type === 'ghost') {
             s.set({ selected: null });
             drag.current = { kind: 'pan', ground: g };

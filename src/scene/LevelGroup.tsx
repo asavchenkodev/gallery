@@ -11,7 +11,7 @@ export function useLevelShown() {
 
 /**
  * Things of one floor. lift moves them up to the floor height.
- * In Build mode lower floors are shown but you cannot pick them.
+ * In Build mode lower floors are shown. A click on them switches to that floor.
  */
 export function LevelGroup({ level, lift, children }: { level: number; lift?: boolean; children: ReactNode }) {
   const visit = useStore((s) => s.screen === 'visit');
@@ -19,7 +19,8 @@ export function LevelGroup({ level, lift, children }: { level: number; lift?: bo
   const y = useStore((s) => (lift ? levelY(s.museum!, level) : 0));
   if (!visit && level > cur) return null;
   return (
-    <group position={[0, y, 0]} userData={!visit && level < cur ? { noPick: true } : undefined}>
+    // Always pass a full object: a removed userData prop would keep its old value.
+    <group position={[0, y, 0]} userData={!visit && level < cur ? { noPick: true, lowerLevel: level } : { noPick: false, lowerLevel: null }}>
       {children}
     </group>
   );

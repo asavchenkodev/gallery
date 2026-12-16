@@ -27,7 +27,7 @@ export function App() {
       const s = useStore.getState();
       if (s.screen !== 'build' || e.ctrlKey || e.metaKey) return;
       if (KEY_TOOLS[e.code]) s.setTool(KEY_TOOLS[e.code]);
-      if (e.code === 'KeyP') s.set({ cardsOpen: !s.cardsOpen });
+      if (e.code === 'KeyP') s.set({ catalogTab: 'postcards' });
       if (e.code === 'PageUp' && s.level < 2) s.set({ level: s.level + 1, selected: null, hover: null });
       if (e.code === 'PageDown' && s.level > 0) s.set({ level: s.level - 1, selected: null, hover: null });
     };

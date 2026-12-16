@@ -4,6 +4,8 @@ import { DecorPreview, FloorPreview, OpeningPreview, SkylightPreview, StairPrevi
 import { STAIR_KINDS } from '../levels';
 import { FLOOR_LABELS, FLOOR_SWATCH } from '../scene/textures';
 import { useStore, type CatalogTab } from '../store';
+import { deletePostcard, uploadCards } from '../library';
+import { savePreview } from './BuildUI';
 import type { DecorKind, FloorMaterial, OpeningKind, Tool } from '../types';
 import { AssetThumb, importModels, ObjectIcon, ObjectThumb, StyleSwatch } from './Pickers';
 
@@ -11,6 +13,7 @@ import { AssetThumb, importModels, ObjectIcon, ObjectThumb, StyleSwatch } from '
 type Entry = { key: string; name: string; note?: string; thumb: ReactNode; on: boolean; pick: () => void };
 
 const TABS: { id: CatalogTab; label: string }[] = [
+  { id: 'postcards', label: 'Library' },
   { id: 'objects', label: 'Furniture' },
   { id: 'openings', label: 'Doors & windows' },
   { id: 'stairs', label: 'Stairs' },
@@ -109,25 +112,84 @@ function useEntries(tab: CatalogTab, cat: (typeof OBJ_CATS)[number]): Entry[] {
   }
 }
 
+function Tabs() {
+  const tab = useStore((s) => s.catalogTab);
+  const set = useStore((s) => s.set);
+  return (
+    <div className="seg">
+      {TABS.map((t) => (
+        <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => set({ catalogTab: t.id })}>
+          {t.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Library tab: your postcards. Drag one into the gallery, or click it and then click where it goes. */
+function PostcardTab({ q, setQ }: { q: string; setQ: (q: string) => void }) {
+  const s = useStore();
+  const file = useRef<HTMLInputElement>(null);
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const cards = Object.values(s.postcards).filter((c) => !q || [c.title, c.place, c.date, ...c.tags].join(' ').toLowerCase().includes(q.toLowerCase()));
+  const used = (id: string) => s.museum!.exhibits.some((e) => e.postcardId === id);
+  return (
+    <div className="panel catalog">
+      <div className="head">
+        <Tabs />
+        <span className="muted small">Drag a postcard onto a wall, table or case, or click it and then click where it goes.</span>
+        <div className="grow" />
+        <button onClick={() => { savePreview(); s.set({ screen: 'library', libraryBack: 'build', selected: null }); }}>Open full library</button>
+        <button className="primary" onClick={() => file.current?.click()}>Add images</button>
+        <input ref={file} type="file" multiple accept="image/png,image/jpeg" hidden onChange={(e) => { uploadCards([...(e.target.files ?? [])]); e.target.value = ''; }} />
+        <input type="text" placeholder="Search or tag" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 150 }} />
+      </div>
+      {cards.length ? (
+        <div className="row-tiles cards">
+          {cards.map((c) => (
+            <div
+              key={c.id}
+              className={`thumb ${s.placeCardId === c.id ? 'on' : ''}`}
+              draggable
+              onDragStart={(e) => {
+                e.dataTransfer.setData('text/museum-image', c.id);
+                e.dataTransfer.effectAllowed = 'copy';
+                s.set({ placeCardId: c.id });
+              }}
+              onClick={() => s.set({ tool: 'postcard', placeCardId: c.id, selected: null })}
+              onMouseLeave={() => confirm === c.id && setConfirm(null)}
+              title={c.title}
+            >
+              <img src={s.images[c.frontImageId]?.thumb} draggable={false} />
+              {used(c.id) && <span className="used">in use</span>}
+              {confirm === c.id ? (
+                <button className="x danger" style={{ display: 'block' }} onClick={(e) => { e.stopPropagation(); deletePostcard(c.id); }}>Delete everywhere?</button>
+              ) : (
+                <button className="x" title="Delete" onClick={(e) => { e.stopPropagation(); setConfirm(c.id); }}>×</button>
+              )}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="dropzone">{q ? 'Nothing found' : 'Drop PNG or JPG postcards here'}</div>
+      )}
+    </div>
+  );
+}
+
 /** Bottom panel: everything you can place, with pictures. */
 export function Catalog() {
   const tab = useStore((s) => s.catalogTab);
-  const set = useStore((s) => s.set);
   const [cat, setCat] = useState<(typeof OBJ_CATS)[number]>('All');
   const [q, setQ] = useState('');
   const file = useRef<HTMLInputElement>(null);
   const all = useEntries(tab, cat);
+  if (tab === 'postcards') return <PostcardTab q={q} setQ={setQ} />;
   const list = all.filter((e) => !q || `${e.name} ${e.note ?? ''}`.toLowerCase().includes(q.toLowerCase()));
   return (
     <div className="panel catalog">
       <div className="head">
-        <div className="seg">
-          {TABS.map((t) => (
-            <button key={t.id} className={tab === t.id ? 'on' : ''} onClick={() => set({ catalogTab: t.id })}>
-              {t.label}
-            </button>
-          ))}
-        </div>
+        <Tabs />
         {tab === 'objects' &&
           OBJ_CATS.map((c) => (
             <button key={c} className={`chip ${cat === c ? 'on' : ''}`} onClick={() => setCat(c)}>
