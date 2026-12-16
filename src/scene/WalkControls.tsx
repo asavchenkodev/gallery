@@ -12,6 +12,8 @@ import type { Museum, Point } from '../types';
 const EYE = 1.6;
 const WALK = 3.2;
 const RUN = WALK * 1.5;
+const FOV = 70;
+const ZOOM_FOV = 30; // about 2.3x closer
 const MARGIN = 4; // how far you can walk outside the building
 const BODY = 0.25;
 const REACH = 5; // how far you can look at a postcard
@@ -82,6 +84,7 @@ export function WalkControls() {
   const pos = useRef<Point>({ x: 0, z: 0 });
   const vel = useRef({ x: 0, z: 0 });
   const bob = useRef(0);
+  const zoom = useRef(false);
   const grabStart = useRef(false);
   const ray = useMemo(() => new THREE.Raycaster(), []);
   const center = useMemo(() => new THREE.Vector2(0, 0), []);
@@ -106,7 +109,7 @@ export function WalkControls() {
 
   useEffect(() => {
     if (camera instanceof THREE.PerspectiveCamera) {
-      camera.fov = 70;
+      camera.fov = FOV;
       camera.updateProjectionMatrix();
     }
     return () => {
@@ -144,13 +147,14 @@ export function WalkControls() {
     const move = (e: MouseEvent) => {
       if (document.pointerLockElement !== el) return;
       const { mouseSpeed, invertY } = useStore.getState().walk;
-      const k = 0.0022 * mouseSpeed;
+      const k = 0.0022 * mouseSpeed * (camera instanceof THREE.PerspectiveCamera ? camera.fov / FOV : 1); // slower when zoomed
       look.current.yaw -= e.movementX * k;
       look.current.pitch -= e.movementY * k * (invertY ? -1 : 1);
       look.current.pitch = Math.max(-1.45, Math.min(1.45, look.current.pitch));
     };
     const down = (e: MouseEvent) => {
       if (document.pointerLockElement !== el) return lock();
+      if (e.button === 2) zoom.current = true; // hold right button to look closer
       if (e.button !== 0) return;
       const s = useStore.getState();
       if (s.grabId) {
@@ -178,13 +182,21 @@ export function WalkControls() {
       }
     };
     const ku = (e: KeyboardEvent) => keys.current.delete(e.code);
+    const up = (e: MouseEvent) => {
+      if (e.button === 2) zoom.current = false;
+    };
+    const menu = (e: Event) => e.preventDefault();
     el.addEventListener('mousedown', down);
+    window.addEventListener('mouseup', up);
+    el.addEventListener('contextmenu', menu);
     document.addEventListener('pointerlockchange', onLock);
     document.addEventListener('mousemove', move);
     window.addEventListener('keydown', kd);
     window.addEventListener('keyup', ku);
     return () => {
       el.removeEventListener('mousedown', down);
+      window.removeEventListener('mouseup', up);
+      el.removeEventListener('contextmenu', menu);
       document.removeEventListener('pointerlockchange', onLock);
       document.removeEventListener('mousemove', move);
       window.removeEventListener('keydown', kd);
@@ -194,6 +206,14 @@ export function WalkControls() {
 
   useFrame((_, rawDt) => {
     const dt = Math.min(rawDt, 0.05);
+    // Smooth zoom: narrow view while the right button is held.
+    if (camera instanceof THREE.PerspectiveCamera) {
+      const want = zoom.current && document.pointerLockElement ? ZOOM_FOV : FOV;
+      if (Math.abs(camera.fov - want) > 0.05) {
+        camera.fov += (want - camera.fov) * (1 - Math.exp(-dt * 12));
+        camera.updateProjectionMatrix();
+      }
+    }
     const s = useStore.getState();
     const k = keys.current;
     const f = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);

@@ -54,6 +54,7 @@ function PauseMenu() {
           <span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span><span>Walk (hold)</span>
           <span><kbd>Shift</kbd></span><span>Run</span>
           <span>Mouse</span><span>Look around</span>
+          <span>Right button</span><span>Hold to look closer</span>
           <span>Click</span><span>View a postcard</span>
           <span><kbd>E</kbd></span><span>Pick up a postcard and move it</span>
           <span><kbd>Esc</kbd></span><span>This menu</span>
