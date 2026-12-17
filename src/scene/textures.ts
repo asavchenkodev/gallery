@@ -175,37 +175,6 @@ export function plasterTexture() {
   });
 }
 
-/** Sky dome picture seen through skylights. */
-export function skyTexture(mood: 'day' | 'evening') {
-  return canvasTexture('sky-' + mood, 1024, (g, r) => {
-    const grd = g.createLinearGradient(0, 0, 0, 1024);
-    if (mood === 'day') {
-      grd.addColorStop(0, '#5d8fd6');
-      grd.addColorStop(0.5, '#8fb7ea');
-      grd.addColorStop(1, '#dbe8f6');
-    } else {
-      grd.addColorStop(0, '#4c5d80');
-      grd.addColorStop(0.45, '#a88a98');
-      grd.addColorStop(1, '#f2b77d');
-    }
-    g.fillStyle = grd;
-    g.fillRect(0, 0, 1024, 1024);
-    // clouds: groups of soft circles
-    const tint = mood === 'day' ? '255,255,255' : '255,214,170';
-    for (let c = 0; c < 14; c++) {
-      const cx = r() * 1024, cy = r() * 1024;
-      for (let i = 0; i < 26; i++) {
-        const x = cx + (r() - 0.5) * 260, y = cy + (r() - 0.5) * 90, s = 30 + r() * 60;
-        const cg = g.createRadialGradient(x, y, 0, x, y, s);
-        cg.addColorStop(0, `rgba(${tint},${mood === 'day' ? 0.22 : 0.3})`);
-        cg.addColorStop(1, `rgba(${tint},0)`);
-        g.fillStyle = cg;
-        g.fillRect(x - s, y - s, s * 2, s * 2);
-      }
-    }
-  });
-}
-
 /** Label next to a postcard, like in an art gallery: title, from, place and date, note. New texture: dispose it. */
 export function labelTexture(l: { title: string; from?: string; where?: string; note?: string }) {
   return drawTexture('label', 512, (g) => {

@@ -8,7 +8,7 @@ import { useStore } from '../store';
 import { clipToSlab, levelBox, levelHeight, levelY, lv, MAX_LEVELS, SLAB, slabOf, stairShape, underStairHole } from '../levels';
 import { useLevelShown } from './LevelGroup';
 import type { Exhibit, FloorMaterial, Museum, Skylight, SpotLook } from '../types';
-import { floorTexture, skyTexture } from './textures';
+import { floorTexture } from './textures';
 import { useDisposable } from './dispose';
 
 export const MOODS = {
@@ -68,11 +68,13 @@ const FloorMesh = memo(function FloorMesh({ material, rects, y, top }: { materia
 export function Floors() {
   const m = useStore((s) => s.museum)!;
   const b = bounds(m);
-  const pad = 30;
+  // In Visit mode the world outside has its own ground, so the floor stays inside.
+  const visit = useStore((s) => s.screen === 'visit');
+  const pad = visit ? 0.3 : 30;
   // Same list while the size stays the same, so the big floor is not built again on every change.
   const base = useMemo<[number, number, number, number][]>(
     () => [[b.minX - pad, b.minZ - pad, b.maxX + pad, b.maxZ + pad]],
-    [b.minX, b.minZ, b.maxX, b.maxZ],
+    [b.minX, b.minZ, b.maxX, b.maxZ, pad],
   );
   const grid = m.settings.gridSize;
   const areas = useMemo(
@@ -317,16 +319,6 @@ function Rails({ museum }: { museum: Museum }) {
 }
 
 // ---------- Sky and lights ----------
-
-export function SkyDome() {
-  const mood = useStore((s) => s.museum!.settings.lightMood);
-  return (
-    <mesh scale={300} rotation={[0, mood === 'day' ? 0 : 1, 0]}>
-      <sphereGeometry args={[1, 32, 16]} />
-      <meshBasicMaterial map={skyTexture(mood)} side={THREE.BackSide} fog={false} toneMapped={false} />
-    </mesh>
-  );
-}
 
 const SPOTS = 8;
 

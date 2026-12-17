@@ -6,7 +6,8 @@ import { useStore } from '../store';
 import { BuildControls } from './BuildControls';
 import { DecorItems } from './Decor';
 import { Exhibits, Plaques } from './Exhibits';
-import { Ceiling, Floors, Lighting, SkyDome } from './Room';
+import { Ceiling, Floors, Lighting } from './Room';
+import { Outside } from './Outside';
 import { Walls } from './Walls';
 import { Stairs } from './Stairs';
 import { WalkControls } from './WalkControls';
@@ -32,7 +33,7 @@ export function Scene() {
       <DecorItems />
       <Stairs />
       {visit && <Ceiling />}
-      {visit && <SkyDome />}
+      {visit && <Outside />}
       {visit ? <WalkControls /> : <BuildControls />}
       {visit && soft && <FpsWatch />}
       {visit && soft && (
