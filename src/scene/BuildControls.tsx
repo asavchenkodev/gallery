@@ -17,7 +17,7 @@ type Pick = { type: string; id: string; end?: 'a' | 'b' };
 
 type Drag =
   | { kind: 'pan'; ground: Point }
-  | { kind: 'turn'; x: number; yaw: number }
+  | { kind: 'turn'; x: number; y: number; yaw: number; pitch: number }
   | { kind: 'wall' | 'room' | 'floor'; start: Point }
   | { kind: 'move'; pick: Pick; start: Point; moved: boolean; sx: number; sy: number; orig: Museum };
 
@@ -36,7 +36,10 @@ type Preview =
   | { kind: 'stair'; st: Stair }
   | null;
 
-const PITCH = 0.95; // camera tilt, radians above the ground
+const PITCH = 0.95; // default camera tilt, radians above the ground
+const PITCH_MIN = 0.25; // almost from the side
+const PITCH_MAX = 1.5; // almost straight down
+const pitchOf = (c: { pitch?: number }) => c.pitch ?? PITCH;
 const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
 
 
@@ -45,7 +48,7 @@ export function BuildControls() {
   const [preview, setPreview] = useState<Preview>(null);
   const drag = useRef<Drag | null>(null);
   const keys = useRef(new Set<string>());
-  const cur = useRef({ ...useStore.getState().cam, y: 0 });
+  const cur = useRef({ ...useStore.getState().cam, pitch: pitchOf(useStore.getState().cam), y: 0 });
   const ray = useMemo(() => new THREE.Raycaster(), []);
 
   // ---------- helpers ----------
@@ -184,7 +187,8 @@ export function BuildControls() {
       // Middle drag, or Alt + drag: turn the view to any angle.
       if (ev.button === 1 || ev.altKey) {
         ev.preventDefault();
-        drag.current = { kind: 'turn', x: ev.clientX, yaw: useStore.getState().cam.yaw };
+        const c0 = useStore.getState().cam;
+        drag.current = { kind: 'turn', x: ev.clientX, y: ev.clientY, yaw: c0.yaw, pitch: pitchOf(c0) };
         return;
       }
       const g = groundAt();
@@ -281,7 +285,9 @@ export function BuildControls() {
       const t = drag.current;
       if (t?.kind === 'turn') {
         const st = useStore.getState().cam;
-        useStore.getState().set({ cam: { ...st, yaw: t.yaw - (ev.clientX - t.x) * 0.006 } });
+        // left and right turn the view, up and down tilt it
+        const pitch = Math.max(PITCH_MIN, Math.min(PITCH_MAX, t.pitch + (ev.clientY - t.y) * 0.005));
+        useStore.getState().set({ cam: { ...st, yaw: t.yaw - (ev.clientX - t.x) * 0.006, pitch } });
         return;
       }
       setRay(ev.clientX, ev.clientY);
@@ -488,8 +494,8 @@ export function BuildControls() {
   // ---------- camera ----------
   const placeCamera = () => {
     const c = cur.current;
-    const h = Math.cos(PITCH) * c.dist;
-    camera.position.set(c.x + Math.sin(c.yaw) * h, c.y + Math.sin(PITCH) * c.dist, c.z + Math.cos(c.yaw) * h);
+    const h = Math.cos(c.pitch) * c.dist;
+    camera.position.set(c.x + Math.sin(c.yaw) * h, c.y + Math.sin(c.pitch) * c.dist, c.z + Math.cos(c.yaw) * h);
     camera.lookAt(c.x, c.y, c.z);
   };
 
@@ -514,6 +520,7 @@ export function BuildControls() {
     c.yaw = t2.yaw + wrapAngle(c.yaw - t2.yaw);
     c.yaw += (t2.yaw - c.yaw) * a;
     c.dist += (t2.dist - c.dist) * a;
+    c.pitch += (pitchOf(t2) - c.pitch) * a;
     c.y += (levelY(s.museum!, s.level) - c.y) * a;
     placeCamera();
   });
@@ -683,7 +690,7 @@ export function viewMuseum() {
   const s = useStore.getState();
   const b = bounds(s.museum!);
   const size = Math.max(b.maxX - b.minX, b.maxZ - b.minZ);
-  s.set({ cam: { ...s.cam, x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2, dist: Math.max(10, Math.min(60, size * 1.6)) } });
+  s.set({ cam: { ...s.cam, x: (b.minX + b.maxX) / 2, z: (b.minZ + b.maxZ) / 2, dist: Math.max(10, Math.min(60, size * 1.6)), pitch: undefined } }); // back to the normal tilt
 }
 
 const samePt = (p: Point, q: Point) => Math.abs(p.x - q.x) < 1e-3 && Math.abs(p.z - q.z) < 1e-3;

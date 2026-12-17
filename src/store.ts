@@ -65,7 +65,7 @@ export interface State {
   catalogTab: CatalogTab;
 
   // Build camera, also used as the start point for Visit mode
-  cam: { x: number; z: number; yaw: number; dist: number };
+  cam: { x: number; z: number; yaw: number; dist: number; pitch?: number }; // pitch: tilt in radians, default PITCH
 
   // Visit mode
   locked: boolean;

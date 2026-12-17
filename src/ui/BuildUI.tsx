@@ -30,7 +30,7 @@ const DRAW: { id: Tool; label: string; tip: string }[] = [
 ];
 
 const HINTS: Partial<Record<Tool, string>> = {
-  select: 'Click to select · drag to move · right-drag or WASD to pan · Q/E to turn · wheel to zoom',
+  select: 'Click to select · drag to move · right-drag or WASD to pan · Q/E to turn · middle-drag to turn and tilt · wheel to zoom',
   delete: 'Click a thing to delete it · Ctrl+Z to undo · Esc to stop',
   copy: 'Click a thing to copy it, then click where the copy goes',
   wall: 'Drag a line to draw a wall · pick a style in Walls below',

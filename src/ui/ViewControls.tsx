@@ -18,13 +18,13 @@ const svg = (d: string) => (
 export function ViewControls() {
   return (
     <div className="seg">
-      <button className="icon-btn" data-tip="Turn left (Q snaps to the walls, middle drag turns freely)" onClick={() => turn(-STEP)}>
+      <button className="icon-btn" data-tip="Turn left (Q snaps to the walls, middle drag turns and tilts)" onClick={() => turn(-STEP)}>
         {svg('M4 12a8 8 0 1 0 2.5-5.8M4 4v4h4')}
       </button>
       <button className="icon-btn" data-tip="Turn right (E snaps to the walls)" onClick={() => turn(STEP)}>
         {svg('M20 12a8 8 0 1 1-2.5-5.8M20 4v4h-4')}
       </button>
-      <button className="icon-btn" data-tip="Show the whole gallery" onClick={viewMuseum}>
+      <button className="icon-btn" data-tip="Show the whole gallery (also resets the tilt)" onClick={viewMuseum}>
         {svg('M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5M9 12h6M12 9v6')}
       </button>
     </div>
