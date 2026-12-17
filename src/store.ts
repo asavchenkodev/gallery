@@ -59,6 +59,8 @@ export interface State {
   /** Floor of the building you build on. 0 = ground floor. */
   level: number;
   stairKind: StairKind;
+  /** Build: turn of the next object or stair you place (R turns it). */
+  placeAngle: number;
   /** Open tab of the bottom catalog. */
   catalogTab: CatalogTab;
 
@@ -136,6 +138,7 @@ export const useStore = create<State>((set, get) => ({
   stairKind: 'straight',
   signLook: null,
   catalogTab: 'postcards',
+  placeAngle: 0,
 
   cam: { x: 0, z: 0, yaw: Math.PI / 4, dist: 18 },
 

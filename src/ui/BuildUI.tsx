@@ -37,7 +37,7 @@ const HINTS: Partial<Record<Tool, string>> = {
   opening: 'Click on a wall to place it · Esc to stop',
   skylight: 'Click to place a skylight. You see it in Visit mode.',
   floor: 'Drag to paint floor tiles',
-  decor: 'Click to place · select it and press R to turn · tables, stands and cases hold postcards',
+  decor: 'Click to place · R turns it · tables, stands and cases hold postcards',
   plaque: 'Click on a wall, table or stand to add text',
   postcard: 'Click on a wall to hang the postcard · Esc to cancel',
   stairs: 'Click to place stairs. They go up to the next floor. R turns them.',

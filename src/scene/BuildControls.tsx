@@ -224,13 +224,13 @@ export function BuildControls() {
         }
         case 'decor': {
           if ((s.decorKind === 'model' || s.decorKind === 'asset') && !s.modelId) return;
-          const d: Decor = { id: uid(), kind: s.decorKind, ...snapP(g, 0.25), angle: 0, ...decorRef(s.decorKind, s.modelId), ...lvl(s.level) };
+          const d: Decor = { id: uid(), kind: s.decorKind, ...snapP(g, 0.25), angle: s.placeAngle, ...decorRef(s.decorKind, s.modelId), ...lvl(s.level) };
           fitToWall(getMuseum(), d);
           s.change((m) => void m.decor.push(d));
           return;
         }
         case 'stairs': {
-          const st: Stair = { id: uid(), level: s.level, kind: s.stairKind, ...snapP(g, 0.25), angle: 0, width: 1 };
+          const st: Stair = { id: uid(), level: s.level, kind: s.stairKind, ...snapP(g, 0.25), angle: stairAngle(s.placeAngle), width: 1 };
           s.change((m) => void (m.stairs ??= []).push(st));
           s.set({ tool: 'select', selected: { type: 'stair', id: st.id } });
           return;
@@ -350,11 +350,11 @@ export function BuildControls() {
         return setPreview(t ? { kind: 'exhibit', ...t } : null);
       }
       if (s.tool === 'decor') {
-        const gd: Decor = { id: 'ghost', kind: s.decorKind, ...snapP(g, 0.25), angle: 0, ...decorRef(s.decorKind, s.modelId), ...lvl(s.level) };
+        const gd: Decor = { id: 'ghost', kind: s.decorKind, ...snapP(g, 0.25), angle: s.placeAngle, ...decorRef(s.decorKind, s.modelId), ...lvl(s.level) };
         fitToWall(getMuseum(), gd);
         return setPreview({ kind: 'decor', d: gd });
       }
-      if (s.tool === 'stairs') return setPreview({ kind: 'stair', st: { id: 'ghost', level: s.level, kind: s.stairKind, ...snapP(g, 0.25), angle: 0, width: 1 } });
+      if (s.tool === 'stairs') return setPreview({ kind: 'stair', st: { id: 'ghost', level: s.level, kind: s.stairKind, ...snapP(g, 0.25), angle: stairAngle(s.placeAngle), width: 1 } });
       if (s.tool === 'skylight') {
         const k = s.skylightKind;
         return setPreview({ kind: 'skylight', s: { id: 'ghost', kind: k, center: snapP(g), width: k === 'grid' ? 4 : 3, depth: 3 } });
@@ -460,7 +460,14 @@ export function BuildControls() {
       if (e.code === 'KeyQ') s.set({ cam: { ...s.cam, yaw: nextAxis(s.cam.yaw, -1) } });
       if (e.code === 'KeyE') s.set({ cam: { ...s.cam, yaw: nextAxis(s.cam.yaw, 1) } });
       if (e.code === 'Delete' || e.code === 'Backspace') deleteSelected();
-      if (e.code === 'KeyR') rotateSelected();
+      if (e.code === 'KeyR') {
+        if (s.tool === 'decor' || s.tool === 'stairs') {
+          // turn the thing you are about to place
+          const a = s.placeAngle + (s.tool === 'stairs' ? Math.PI / 2 : Math.PI / 4);
+          s.set({ placeAngle: a });
+          setPreview((p) => (p?.kind === 'decor' ? { ...p, d: { ...p.d, angle: a } } : p?.kind === 'stair' ? { ...p, st: { ...p.st, angle: stairAngle(a) } } : p));
+        } else rotateSelected();
+      }
       if (e.code === 'Escape') {
         setPreview(null);
         s.setTool('select');
@@ -628,6 +635,9 @@ export function deleteSelected() {
   });
   s.set({ selected: null });
 }
+
+/** Stairs turn in steps of 90°. */
+const stairAngle = (a: number) => Math.round(a / (Math.PI / 2)) * (Math.PI / 2);
 
 export function rotateSelected() {
   const s = useStore.getState();

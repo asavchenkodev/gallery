@@ -52,7 +52,8 @@ export function StairMesh({ st, museum, ghost, selected, danger }: { st: Stair; 
   return (
     <group userData={ghost ? undefined : { pick: { type: 'stair', id: st.id } }}>
       {sh.steps.map((s, i) => (
-        <StepMesh key={i} s={s} rise={sh.rise} mat={mat} />
+        // key by shape: a box step and a spiral step are different meshes (reusing one made the stairs invisible)
+        <StepMesh key={`${st.kind}-${i}`} s={s} rise={sh.rise} mat={mat} />
       ))}
       {spiral && (
         <mesh position={[spiral.x, sh.rise / 2, spiral.z]} castShadow>

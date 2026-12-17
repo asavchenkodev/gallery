@@ -123,13 +123,13 @@ async function starterMuseum(): Promise<Museum> {
     { id: uid(), kind: 'grid', center: { x: 0, z: -1 }, width: 5, depth: 4 },
   );
 
-  // Floor 2: a quiet room over room 2, up a spiral stair
+  // Floor 2: a quiet room over room 2, up a straight stair
   const SAGE = '#e3e6dc';
   const upper = roomWalls({ x: 6, z: -4 }, { x: 14, z: 4 }, SAGE).map((w) => ({ ...w, level: 1 }));
   m.walls.push(...upper);
   m.openings.push({ id: uid(), wallId: upper[1].id, kind: 'window', offset: 4, width: 2.4, height: 1.5, sill: 0.9 });
   m.skylights.push({ id: uid(), kind: 'round', center: { x: 9, z: -1 }, width: 3, depth: 3, level: 1 });
-  m.stairs = [{ id: uid(), level: 0, kind: 'spiral', x: 12.5, z: 2.5, angle: 0, width: 1 }];
+  m.stairs = [{ id: uid(), level: 0, kind: 'straight', x: 12.9, z: 3.05, angle: 0, width: 1 }];
   // dark concrete floor in room 2
   const cells: string[] = [];
   for (let x = 12; x < 28; x++) for (let z = -8; z < 8; z++) cells.push(`${x},${z}`);
