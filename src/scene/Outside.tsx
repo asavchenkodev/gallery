@@ -139,19 +139,32 @@ function catAngle(m: Museum, cx: number, cz: number) {
 }
 
 // Cat picture: 379 x 221 px. Its belly lies on this line (u, v from bottom-left, 0..1).
-const CAT_W = 46;
+const CAT_W = 23;
 const CAT_H = (CAT_W * 221) / 379;
 const CAT_R = 132; // just behind the ridge top of the near mountains
 const catLine = (u: number) => 0.05 + 0.625 * (u - 0.1);
-const CAT_RIDGE = 26; // ridge height (above water) under the middle of the cat
+const SLOPE_K = (0.625 * CAT_H) / CAT_W; // the belly line rises this much per meter
 
-type Cat = { angle: number; y0: number };
+/**
+ * The ridge seen from the window, s = meters to the right of the window view.
+ * A long slope rising to the right, with a peak on it. The cat lies on the top of the peak.
+ */
+const PEAK_S = 41;
+const PEAK_H = 46; // above water
+const CAT_S = PEAK_S - 2;
 
-/** Height of the near ridge shaped for the cat: a slope it lies on, rising to a peak on its right. */
-function catRidge(u: number, cat: Cat) {
-  const y = cat.y0 + catLine(u) * CAT_H - WATER;
-  const peak = 13 * Math.exp(-(((u - 1.4) / 0.28) ** 2));
-  return y + peak;
+type Cat = { anchor: number; angle: number; y0: number };
+
+const sOf = (a: number, anchor: number) => -Math.atan2(Math.sin(a - anchor), Math.cos(a - anchor)) * CAT_R;
+const catU = (s: number) => 0.5 + (s - CAT_S) / CAT_W;
+
+/** Ridge height, and how much it replaces the random mountains (0..1). */
+function viewRidge(s: number, cat: Cat) {
+  const natural = 18 + SLOPE_K * s + 13 * Math.exp(-(((s - PEAK_S) / 12.9) ** 2));
+  const u = catU(s);
+  const line = cat.y0 + catLine(u) * CAT_H - WATER;
+  const w = smooth(-0.6, 0.05, u) * (1 - smooth(0.95, 1.6, u));
+  return { h: natural * (1 - w) + line * w, weight: smooth(-40, -5, s) * (1 - smooth(50, 90, s)) };
 }
 
 // ---------- mountains ----------
@@ -180,12 +193,8 @@ function mountainGeometry(L: Layer, p: Palette, sun: THREE.Vector3, cx: number, 
     const n = 0.7 * shape(t) + 0.3 * ridge;
     let h = L.min + (L.max - L.min) * Math.pow(Math.min(1, n * 1.15), 1.5);
     if (cat) {
-      // u along the cat, left to right as seen from the museum (angle grows to the left)
-      let d = t * Math.PI * 2 - cat.angle;
-      d = Math.atan2(Math.sin(d), Math.cos(d));
-      const u = 0.5 - (d * CAT_R) / CAT_W;
-      const w = smooth(-0.75, -0.1, u) * (1 - smooth(1.05, 2.0, u));
-      h = h * (1 - w) + catRidge(u, cat) * w;
+      const r = viewRidge(sOf(t * Math.PI * 2, cat.anchor), cat);
+      h = h * (1 - r.weight) + r.h * r.weight;
     }
     heights.push(h);
   }
@@ -219,9 +228,7 @@ function mountainGeometry(L: Layer, p: Palette, sun: THREE.Vector3, cx: number, 
       c.multiply(lit);
       // soft shadow under the cat
       if (cat && L === LAYERS[0]) {
-        let d = a - cat.angle;
-        d = Math.atan2(Math.sin(d), Math.cos(d));
-        const u = 0.5 - (d * CAT_R) / CAT_W;
+        const u = catU(sOf(a, cat.anchor));
         const under = smooth(-0.05, 0.15, u) * (1 - smooth(0.85, 1.05, u));
         c.multiplyScalar(1 - 0.45 * under * smooth(0.82, 1, t));
       }
@@ -343,7 +350,7 @@ function pines(geo: THREE.BufferGeometry, mat: THREE.Material, cx: number, cz: n
     const y = hillY(h, x, z);
     if (y > -0.5 || y < WATER + 2) continue; // not on the terrace, not in the water
     const off = Math.abs(Math.atan2(Math.sin(a - catAngle), Math.cos(a - catAngle)));
-    if (off < 0.6) continue;
+    if (off < 0.7) continue;
     const s = 0.7 + r() * 0.9;
     list.push(new THREE.Matrix4().compose(new THREE.Vector3(x, y - 0.2, z), q, new THREE.Vector3(s, s * (1 + r() * 0.5), s)));
   }
@@ -481,7 +488,9 @@ export function Outside() {
 
   const world = useMemo(() => {
     const sun = sunDir(mood);
-    const cat: Cat = { angle: angleKey / 100, y0: WATER + CAT_RIDGE - catLine(0.5) * CAT_H };
+    const anchor = angleKey / 100;
+    // cat middle sits a bit under the peak top, so its back end rests on the top
+    const cat: Cat = { anchor, angle: anchor - CAT_S / CAT_R, y0: WATER + PEAK_H - 1.5 - catLine(0.5) * CAT_H };
     const [minX, minZ, maxX, maxZ] = boxKey.split(',').map(Number);
     const hill = makeHill({ minX, minZ, maxX, maxZ });
     const pine = pineGeometry(p, sun);
@@ -492,7 +501,7 @@ export function Outside() {
       water: waterGeometry(p, cx, cz),
       hill: hillGeometry(p, cx, cz, hill),
       pine,
-      pines: pines(pine, mat, cx, cz, hill, 160, cat.angle),
+      pines: pines(pine, mat, cx, cz, hill, 160, (anchor + cat.angle) / 2),
     };
   }, [mood, p, cx, cz, boxKey, angleKey, mat]);
   useEffect(
