@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
 import { useDisposable } from './dispose';
-import { holeRails, levelY, stairProblems, stairShape, type Step } from '../levels';
+import { holeRails, levelY, stairGlass, stairProblems, stairShape, type Step } from '../levels';
 import { useStore } from '../store';
 import type { Museum, Stair } from '../types';
 import { LevelGroup } from './LevelGroup';
@@ -33,6 +33,9 @@ function StepMesh({ s, rise, mat }: { s: Step; rise: number; mat: THREE.Material
   return <mesh geometry={wedge!} position={[s.x, s.top - 0.06, s.z]} rotation={[-Math.PI / 2, 0, 0]} material={mat} castShadow receiveShadow />;
 }
 
+const GLASS_H = 0.95;
+const glassMat = new THREE.MeshStandardMaterial({ color: '#cfe3e6', transparent: true, opacity: 0.22, roughness: 0.05, metalness: 0.1, depthWrite: false, side: THREE.DoubleSide });
+
 export function StairMesh({ st, museum, ghost, selected, danger }: { st: Stair; museum: Museum; ghost?: boolean; selected?: boolean; danger?: boolean }) {
   const sh = useMemo(() => stairShape(st, museum), [st, museum.settings.wallHeight]); // eslint-disable-line react-hooks/exhaustive-deps
   const wood = floorTexture('light-oak');
@@ -50,12 +53,21 @@ export function StairMesh({ st, museum, ghost, selected, danger }: { st: Stair; 
     [wood.map, ghost, selected, danger],
   );
   const spiral = sh.steps[0]?.shape === 'sector' ? sh.steps[0] : null;
+  const glass = useMemo(() => stairGlass(st, museum), [st, museum.settings.wallHeight]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <group userData={ghost ? undefined : { pick: { type: 'stair', id: st.id } }}>
       {sh.steps.map((s, i) => (
         // key by shape: a box step and a spiral step are different meshes (reusing one made the stairs invisible)
         <StepMesh key={`${st.kind}-${i}`} s={s} rise={sh.rise} mat={mat} />
       ))}
+      {glass.map((g, i) => {
+        const len = Math.hypot(g.b.x - g.a.x, g.b.z - g.a.z);
+        return (
+          <mesh key={`g${i}`} position={[(g.a.x + g.b.x) / 2, g.bottom + GLASS_H / 2, (g.a.z + g.b.z) / 2]} rotation={[0, -Math.atan2(g.b.z - g.a.z, g.b.x - g.a.x), 0]} material={glassMat} renderOrder={2}>
+            <boxGeometry args={[len + 0.002, GLASS_H, 0.012]} />
+          </mesh>
+        );
+      })}
       {spiral && (
         <mesh position={[spiral.x, sh.rise / 2, spiral.z]} castShadow>
           <cylinderGeometry args={[0.1, 0.1, sh.rise + 1, 20]} />

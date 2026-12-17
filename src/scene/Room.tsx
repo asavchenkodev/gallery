@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { bounds, onWall, pointOnWall } from '../geometry';
 import { useStore } from '../store';
-import { clipToSlab, levelBox, levelHeight, levelY, lv, MAX_LEVELS, SLAB, slabOf, stairShape } from '../levels';
+import { clipToSlab, levelBox, levelHeight, levelY, lv, MAX_LEVELS, SLAB, slabOf, stairShape, underStairHole } from '../levels';
 import { useLevelShown } from './LevelGroup';
 import type { Exhibit, FloorMaterial, Museum, Skylight, SpotLook } from '../types';
 import { floorTexture, skyTexture } from './textures';
@@ -288,10 +288,11 @@ function Rails({ museum }: { museum: Museum }) {
       const w = pl && museum.walls.find((w) => w.id === pl.wallId);
       if (!pl || !w) continue;
       const p = pointOnWall(w, pl.offset, pl.side, 1.1);
+      if (underStairHole(museum, lv(w), p)) continue; // no ceiling here, so no rail
       out.push({ ...p, y: h + levelY(museum, lv(w)) });
     }
     return out;
-  }, [museum.exhibits, museum.walls]);
+  }, [museum.exhibits, museum.walls, museum.stairs]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <group>
       {items.map((p, i) => (
@@ -304,7 +305,8 @@ function Rails({ museum }: { museum: Museum }) {
             <cylinderGeometry args={[0.01, 0.01, 0.16]} />
             <meshStandardMaterial color="#cfccc6" />
           </mesh>
-          <mesh position={[0, -0.22, 0.05]} rotation={[-0.9, 0, 0]}>
+          {/* the lamp points back to the wall, at the postcard */}
+          <mesh position={[0, -0.22, -0.05]} rotation={[0.9, 0, 0]}>
             <cylinderGeometry args={[0.045, 0.035, 0.14, 16]} />
             <meshStandardMaterial color="#efedea" roughness={0.4} />
           </mesh>
@@ -390,6 +392,7 @@ export function Lighting({ visit }: { visit: boolean }) {
         if (!pl || !w) return null;
         const p = pointOnWall(w, pl.offset, pl.side, 0);
         const f = pointOnWall(w, pl.offset, pl.side, 1.1);
+        if (underStairHole(state, lv(w), f)) return null; // no ceiling for the lamp
         const ly = levelY(state, lv(w));
         return { p, f, ly, look: spotOf(e), h: pl.height + ly, d: (p.x - cam.x) ** 2 + (p.z - cam.z) ** 2 + ((ly + 1.6 - cam.y) * 3) ** 2 };
       })

@@ -5,7 +5,7 @@ import { bounds, collisionSegments, distToSegment } from '../geometry';
 import { ASSET_BY_ID, OBJECT_RADIUS } from '../catalog';
 import { HOSTS, isHost, placementFromHits } from '../placement';
 import { getMuseum, useStore, type State } from '../store';
-import { blocked, groundAt, holeRails, stairShape, levelHeight, levelY, lv, MAX_LEVELS, walkSurfaces } from '../levels';
+import { blocked, groundAt, holeRails, stairGlass, stairShape, levelHeight, levelY, lv, MAX_LEVELS, walkSurfaces } from '../levels';
 import { exhibitSize, findPick, pickHits } from './Exhibits';
 import type { Decor, Museum, Point } from '../types';
 import { wrapAngle } from './BuildControls';
@@ -38,6 +38,8 @@ function actionOf(d: Decor): 'sit' | 'poke' | null {
 function obstacles(m: Museum, level = 0) {
   const segs = collisionSegments({ ...m, walls: m.walls.filter((w) => lv(w) === level) });
   for (const r of holeRails(m)) if (r.level === level) segs.push({ a: r.a, b: r.b, r: 0.05 });
+  // glass along the sides of stairs
+  for (const st of m.stairs ?? []) if (st.level === level) for (const g of stairGlass(st, m)) segs.push({ a: g.a, b: g.b, r: 0.03 });
   // post in the middle of spiral stairs
   for (const st of m.stairs ?? []) {
     const c = st.kind === 'spiral' ? stairShape(st, m).steps[0] : null;

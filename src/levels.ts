@@ -316,3 +316,44 @@ export function clipToSlab(m: Museum, level: number, rects: [number, number, num
   for (const h of slab.holes) out = cutRects(out, h.box);
   return out;
 }
+
+/** Is this point under a stair hole in the ceiling of this level? There is no ceiling there. */
+export function underStairHole(m: Museum, level: number, p: Point, pad = 0.15) {
+  return (m.stairs ?? []).some((st) => st.level === level && inRect(p, stairShape(st, m).box, pad));
+}
+
+/** Glass panels along the open sides of stair steps, so you do not fall off. World coords, bottom = step top. */
+export function stairGlass(st: Stair, m: Museum) {
+  const sh = stairShape(st, m);
+  const out: { a: Point; b: Point; bottom: number }[] = [];
+  const rects = sh.steps.filter((s): s is Extract<Step, { shape: 'rect' }> => s.shape === 'rect');
+  const near = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.z - q.z) < 0.5;
+  for (const s of rects) {
+    const x0 = s.x - s.w / 2, x1 = s.x + s.w / 2, z0 = s.z - s.d / 2, z1 = s.z + s.d / 2;
+    const edges: [Point, Point, Point][] = [
+      // a, b, a point just outside the edge
+      [{ x: x0, z: z0 }, { x: x1, z: z0 }, { x: s.x, z: z0 - 0.05 }],
+      [{ x: x0, z: z1 }, { x: x1, z: z1 }, { x: s.x, z: z1 + 0.05 }],
+      [{ x: x0, z: z0 }, { x: x0, z: z1 }, { x: x0 - 0.05, z: s.z }],
+      [{ x: x1, z: z0 }, { x: x1, z: z1 }, { x: x1 + 0.05, z: s.z }],
+    ];
+    const rise = sh.rise / sh.steps.length;
+    for (const [a, b, o] of edges) {
+      const mid = { x: (a.x + b.x) / 2, z: (a.z + b.z) / 2 };
+      if (near(mid, sh.entry) || near(mid, sh.exit)) continue; // the way on and off stays open
+      // a step next to this edge, at about the same height: no glass between them
+      const next = rects.some((q) => q !== s && Math.abs(q.top - s.top) < rise * 1.5 && Math.abs(o.x - q.x) <= q.w / 2 + 0.06 && Math.abs(o.z - q.z) <= q.d / 2 + 0.06);
+      if (!next) out.push({ a, b, bottom: s.top });
+    }
+  }
+  // spiral: glass on the outer edge of each step
+  for (const s of sh.steps) {
+    if (s.shape !== 'sector') continue;
+    const pt = (an: number) => ({ x: s.x + Math.cos(an) * s.r1, z: s.z + Math.sin(an) * s.r1 });
+    const a = pt(s.a0), b = pt(s.a1);
+    if (near(a, sh.entry) && near(b, sh.entry)) continue;
+    if (near(a, sh.exit) && near(b, sh.exit)) continue;
+    out.push({ a, b, bottom: s.top });
+  }
+  return out;
+}
