@@ -86,7 +86,7 @@ export function Floors() {
   );
   const shown = useLevelShown();
   const H = levelHeight(m);
-  const slabs = useMemo(() => [1, 2].map((l) => ({ l, slab: slabOf(m, l) })), [m.walls, m.stairs, H]); // eslint-disable-line react-hooks/exhaustive-deps
+  const slabs = useMemo(() => [1, 2].map((l) => ({ l, slab: slabOf(m, l) })), [m.walls, m.stairs, m.floors, H]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <group>
       <FloorMesh material={m.settings.floor} rects={base} y={0} />
@@ -194,7 +194,7 @@ export function Ceiling() {
   const depth = SLAB - 0.03; // a bit thinner than the floor above, so their tops never flicker
   const levels = useMemo(
     () => Array.from({ length: MAX_LEVELS }, (_, l) => ceilingGeometry(m, depth, l)).map((c, l) => c && { ...c, y: levelY(m, l) + h }),
-    [m.walls, m.skylights, m.stairs, h], // eslint-disable-line react-hooks/exhaustive-deps
+    [m.walls, m.floors, m.skylights, m.stairs, h], // eslint-disable-line react-hooks/exhaustive-deps
   );
   return (
     <group>

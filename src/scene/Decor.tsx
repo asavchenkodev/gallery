@@ -358,7 +358,7 @@ function ArrowSign({ d }: { d: Decor }) {
 
 const mirror = (a: NonNullable<Decor['arrow']>) => (a === 'left' ? 'right' : a === 'right' ? 'left' : a);
 
-function FloorLamp() {
+function FloorLamp({ off = false }: { off?: boolean }) {
   return (
     <group>
       <mesh position={[0, 0.015, 0]} receiveShadow>
@@ -371,9 +371,10 @@ function FloorLamp() {
       </mesh>
       <mesh position={[0, 1.5, 0]}>
         <cylinderGeometry args={[0.14, 0.22, 0.28, 24, 1, true]} />
-        <meshStandardMaterial color="#f3e6cf" emissive="#ffd9a0" emissiveIntensity={0.9} side={THREE.DoubleSide} />
+        <meshStandardMaterial color="#f3e6cf" emissive="#ffd9a0" emissiveIntensity={off ? 0 : 0.9} side={THREE.DoubleSide} />
       </mesh>
-      <pointLight position={[0, 1.45, 0]} color="#ffcf8f" intensity={1.6} distance={4} decay={2} />
+      {/* Off = no light, but the light stays, so the scene does not need new shaders. */}
+      <pointLight position={[0, 1.45, 0]} color="#ffcf8f" intensity={off ? 0 : 1.6} distance={4} decay={2} />
     </group>
   );
 }
@@ -527,14 +528,241 @@ function AssetObject({ id }: { id: string }) {
 const RING: Partial<Record<Decor['kind'], number>> = { bench: 0.85, table: 0.95, 'glass-case': 0.8, rug: 1.05, bookshelf: 0.6, armchair: 0.5 };
 
 
+
+const OAK = '#b98f62';
+
+/** Simple wooden chair. Its back is at -z, you sit looking to +z. */
+function Chair() {
+  return (
+    <group>
+      <mesh position={[0, 0.45, 0]} castShadow receiveShadow>
+        <boxGeometry args={[0.44, 0.04, 0.42]} />
+        <meshStandardMaterial color={OAK} roughness={0.6} />
+      </mesh>
+      {[[-0.19, -0.18], [0.19, -0.18], [-0.19, 0.18], [0.19, 0.18]].map(([x, z]) => (
+        <mesh key={`${x},${z}`} position={[x, 0.225, z]} castShadow>
+          <boxGeometry args={[0.035, 0.45, 0.035]} />
+          <meshStandardMaterial color={OAK} roughness={0.6} />
+        </mesh>
+      ))}
+      {[-0.19, 0.19].map((x) => (
+        <mesh key={x} position={[x, 0.68, -0.18]} castShadow>
+          <boxGeometry args={[0.035, 0.45, 0.035]} />
+          <meshStandardMaterial color={OAK} roughness={0.6} />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.82, -0.18]} castShadow>
+        <boxGeometry args={[0.42, 0.12, 0.03]} />
+        <meshStandardMaterial color={OAK} roughness={0.6} />
+      </mesh>
+    </group>
+  );
+}
+
+function Stool() {
+  return (
+    <group>
+      <mesh position={[0, 0.46, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[0.18, 0.18, 0.05, 28]} />
+        <meshStandardMaterial color="#3e3a35" roughness={0.5} />
+      </mesh>
+      {[0, 1, 2].map((i) => {
+        const a = (i / 3) * Math.PI * 2;
+        return (
+          <mesh key={i} position={[Math.cos(a) * 0.12, 0.22, Math.sin(a) * 0.12]} rotation={[Math.sin(a) * 0.12, 0, -Math.cos(a) * 0.12]} castShadow>
+            <cylinderGeometry args={[0.015, 0.015, 0.46]} />
+            <meshStandardMaterial color={OAK} roughness={0.6} />
+          </mesh>
+        );
+      })}
+    </group>
+  );
+}
+
+function Cactus() {
+  const green = '#5f7a4f';
+  return (
+    <group>
+      <mesh position={[0, 0.13, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[0.15, 0.11, 0.26, 24]} />
+        <meshStandardMaterial color="#c2714f" roughness={0.8} />
+      </mesh>
+      <mesh position={[0, 0.65, 0]} castShadow>
+        <capsuleGeometry args={[0.07, 0.7, 6, 16]} />
+        <meshStandardMaterial color={green} roughness={0.8} />
+      </mesh>
+      <mesh position={[0.13, 0.78, 0]} castShadow>
+        <capsuleGeometry args={[0.045, 0.22, 6, 12]} />
+        <meshStandardMaterial color={green} roughness={0.8} />
+      </mesh>
+      <mesh position={[0.08, 0.62, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+        <capsuleGeometry args={[0.04, 0.08, 6, 12]} />
+        <meshStandardMaterial color={green} roughness={0.8} />
+      </mesh>
+      <mesh position={[-0.12, 0.92, 0]} castShadow>
+        <capsuleGeometry args={[0.04, 0.16, 6, 12]} />
+        <meshStandardMaterial color={green} roughness={0.8} />
+      </mesh>
+      <mesh position={[-0.07, 0.82, 0]} rotation={[0, 0, Math.PI / 2]} castShadow>
+        <capsuleGeometry args={[0.035, 0.07, 6, 12]} />
+        <meshStandardMaterial color={green} roughness={0.8} />
+      </mesh>
+    </group>
+  );
+}
+
+/** Old globe on a wooden stand. It turns slowly. */
+function Globe() {
+  const ball = useRef<THREE.Mesh>(null!);
+  useFrame((_, dt) => {
+    ball.current.rotation.y += dt * 0.15;
+  });
+  const map = useMemo(() => {
+    // simple drawn map: sea with a few soft land shapes
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 128;
+    const g = c.getContext('2d')!;
+    g.fillStyle = '#b9c7b5';
+    g.fillRect(0, 0, 256, 128);
+    g.fillStyle = '#d8c79c';
+    for (const [x, y, rx, ry] of [[40, 40, 26, 18], [60, 80, 14, 26], [130, 38, 34, 16], [140, 78, 18, 22], [200, 50, 30, 20], [215, 96, 14, 9]]) {
+      g.beginPath();
+      g.ellipse(x, y, rx, ry, 0.3, 0, Math.PI * 2);
+      g.fill();
+    }
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }, []);
+  return (
+    <group>
+      <mesh position={[0, 0.02, 0]} receiveShadow>
+        <cylinderGeometry args={[0.18, 0.2, 0.04, 24]} />
+        <meshStandardMaterial color={OAK} roughness={0.6} />
+      </mesh>
+      <mesh position={[0, 0.4, 0]} castShadow>
+        <cylinderGeometry args={[0.02, 0.025, 0.76]} />
+        <meshStandardMaterial color={OAK} roughness={0.6} />
+      </mesh>
+      <group position={[0, 0.98, 0]} rotation={[0, 0, 0.41]}>
+        <mesh ref={ball} castShadow>
+          <sphereGeometry args={[0.2, 32, 20]} />
+          <meshStandardMaterial map={map} roughness={0.5} />
+        </mesh>
+        <mesh rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.225, 0.008, 6, 48, Math.PI]} />
+          <meshStandardMaterial color="#a88a4a" metalness={0.6} roughness={0.4} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+/** Wooden easel with a small landscape painting. It faces +z. */
+function Easel() {
+  const art = useMemo(() => {
+    const c = document.createElement('canvas');
+    c.width = 160;
+    c.height = 120;
+    const g = c.getContext('2d')!;
+    const sky = g.createLinearGradient(0, 0, 0, 70);
+    sky.addColorStop(0, '#9fb7c9');
+    sky.addColorStop(1, '#e9d9bd');
+    g.fillStyle = sky;
+    g.fillRect(0, 0, 160, 120);
+    g.fillStyle = '#7f9470';
+    g.beginPath();
+    g.moveTo(0, 80);
+    g.quadraticCurveTo(50, 55, 90, 75);
+    g.quadraticCurveTo(130, 92, 160, 70);
+    g.lineTo(160, 120);
+    g.lineTo(0, 120);
+    g.fill();
+    g.fillStyle = '#e6b35a';
+    g.beginPath();
+    g.arc(118, 38, 12, 0, Math.PI * 2);
+    g.fill();
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }, []);
+  const tilt = -0.18;
+  return (
+    <group>
+      {[-0.28, 0.28].map((x) => (
+        <mesh key={x} position={[x, 0.8, 0.05]} rotation={[tilt, 0, x > 0 ? -0.08 : 0.08]} castShadow>
+          <boxGeometry args={[0.04, 1.65, 0.03]} />
+          <meshStandardMaterial color={OAK} roughness={0.6} />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.72, -0.3]} rotation={[0.35, 0, 0]} castShadow>
+        <boxGeometry args={[0.04, 1.5, 0.03]} />
+        <meshStandardMaterial color={OAK} roughness={0.6} />
+      </mesh>
+      <mesh position={[0, 0.72, 0.12]} castShadow>
+        <boxGeometry args={[0.66, 0.04, 0.08]} />
+        <meshStandardMaterial color={OAK} roughness={0.6} />
+      </mesh>
+      <group position={[0, 1.04, 0.075]} rotation={[tilt, 0, 0]}>
+        <mesh castShadow>
+          <boxGeometry args={[0.6, 0.46, 0.025]} />
+          <meshStandardMaterial color="#efe9dd" roughness={0.9} />
+        </mesh>
+        <mesh position={[0, 0, 0.014]}>
+          <planeGeometry args={[0.56, 0.42]} />
+          <meshStandardMaterial map={art} roughness={0.8} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
+const PLANTS = new Set(['plant', 'tree', 'cactus', 'potted_plant_01', 'potted_plant_02', 'potted_plant_04']);
+
+/** Small move after a click in Visit mode: plants sway, cats hop, other things wiggle. */
+function usePokeMotion(d: Decor) {
+  const ref = useRef<THREE.Group>(null);
+  const moving = useRef(false);
+  useFrame(() => {
+    const g = ref.current;
+    if (!g) return;
+    const p = useStore.getState().poke;
+    const t = p && p.id === d.id ? (performance.now() - p.at) / 1000 : 9;
+    const T = 1.6;
+    if (t > T) {
+      if (moving.current) {
+        g.rotation.set(0, 0, 0);
+        g.position.set(0, 0, 0);
+        moving.current = false;
+      }
+      return;
+    }
+    moving.current = true;
+    const fade = 1 - t / T;
+    if (PLANTS.has(d.assetId ?? d.kind)) {
+      g.rotation.z = Math.sin(t * 9) * 0.07 * fade;
+      g.rotation.x = Math.sin(t * 7 + 1) * 0.04 * fade;
+    } else if (d.kind === 'cat' || d.kind === 'sitting-cat') {
+      g.position.y = Math.abs(Math.sin(t * 10)) * 0.06 * fade;
+    } else {
+      g.rotation.y = Math.sin(t * 14) * 0.05 * fade;
+    }
+  });
+  return ref;
+}
+
 export function DecorItem({ d, onBench, ghost }: { d: Decor; onBench: boolean; ghost?: boolean }) {
   const selected = useStore((s) => s.selected?.type === 'decor' && s.selected.id === d.id);
   const danger = useStore((s) => s.hover?.type === 'decor' && s.hover.id === d.id);
   const y = d.kind === 'cat' && onBench ? 0.45 : 0;
   const asset = d.assetId ? ASSET_BY_ID[d.assetId] : undefined;
   const ring = asset ? Math.max(0.25, Math.hypot(asset.size.x, asset.size.z) / 2) : RING[d.kind] ?? 0.35;
+  const lampOff = useStore((s) => !!s.lampOff[d.id]);
+  const anim = usePokeMotion(d);
   return (
     <group position={[d.x, y, d.z]} rotation={[0, d.angle, 0]} userData={ghost ? undefined : { pick: { type: 'decor', id: d.id } }}>
+     <group ref={anim}>
       {d.kind === 'bench' && <Bench />}
       {d.kind === 'plant' && <Plant />}
       {d.kind === 'pedestal' && <Pedestal />}
@@ -544,15 +772,21 @@ export function DecorItem({ d, onBench, ghost }: { d: Decor; onBench: boolean; g
       {d.kind === 'stand' && <Stand />}
       {d.kind === 'armchair' && <Armchair />}
       {d.kind === 'tree' && <Tree />}
-      {d.kind === 'floor-lamp' && <FloorLamp />}
+      {d.kind === 'floor-lamp' && <FloorLamp off={lampOff} />}
       {d.kind === 'rug' && <Rug />}
       {d.kind === 'bookshelf' && <Bookshelf />}
       {d.kind === 'vase' && <Vase />}
+      {d.kind === 'chair' && <Chair />}
+      {d.kind === 'stool' && <Stool />}
+      {d.kind === 'cactus' && <Cactus />}
+      {d.kind === 'globe' && <Globe />}
+      {d.kind === 'easel' && <Easel />}
       {d.kind === 'sitting-cat' && <SittingCat />}
       {d.kind === 'sign' && <FloorSign d={d} />}
       {d.kind === 'arrow-sign' && <ArrowSign d={d} />}
       {d.kind === 'model' && d.modelId && <ModelObject id={d.modelId} />}
       {d.kind === 'asset' && d.assetId && <AssetObject id={d.assetId} />}
+     </group>
       {(selected || ghost || danger) && (
         <mesh position={[0, 0.01 - y, 0]} rotation={[-Math.PI / 2, 0, 0]}>
           <ringGeometry args={[ring, ring + 0.05, 48]} />

@@ -2,12 +2,12 @@ import { useRef, useState } from 'react';
 import { clampOpening, onWall, OPENING_DEFAULTS, wallLength } from '../geometry';
 import { db } from '../db';
 import { ASSET_BY_ID, FINISH_LABELS, OBJECT_NAMES, SIGN_COLORS, SIGN_DEFAULTS } from '../catalog';
-import { exportMuseum, saveWallStyle, setBackImage, styleProps, updatePostcard, uploadCards } from '../library';
+import { copyLevelBelow, exportMuseum, saveWallStyle, setBackImage, styleProps, updatePostcard, uploadCards } from '../library';
 import { WallStylePicker } from './Pickers';
 import { Catalog } from './Catalog';
 import { levelLinks, lv, MAX_LEVELS, stairProblems, STAIR_KINDS } from '../levels';
 import { updateModel } from '../models';
-import { deleteSelected, rotateSelected } from '../scene/BuildControls';
+import { deleteSelected, rotateSelected, setWallLength } from '../scene/BuildControls';
 import { FLOOR_LABELS } from '../scene/textures';
 import { useStore } from '../store';
 import { HOSTS } from '../placement';
@@ -196,12 +196,21 @@ function Hint() {
     empty && tool === 'select'
       ? 'Pick the Room tool and drag a box to start your gallery'
       : upEmpty && tool === 'select'
-        ? `Floor ${level + 1}: draw rooms here. The floor is made under the walls. Add stairs on the floor below.`
+        ? `Floor ${level + 1}: draw rooms, or copy the walls of the floor below. Add stairs on the floor below.`
         : HINTS[tool];
   return (
     <>
-      {link && !link.ok && tool === 'select' && <div className="panel hintbar warn" style={{ bottom: text ? 232 : 196 }}>⚠ {link.reason}</div>}
-      {text && <div className="panel hintbar">{text}</div>}
+      {link && !link.ok && tool === 'select' && <div className="panel hintbar warn" style={{ bottom: text ? 330 : 294 }}>⚠ {link.reason}</div>}
+      {text && (
+        <div className="panel hintbar">
+          {text}
+          {upEmpty && tool === 'select' && m.walls.some((w) => lv(w) === level - 1) && (
+            <button className="primary" style={{ marginLeft: 10 }} onClick={() => useStore.getState().change((d) => copyLevelBelow(d, level))}>
+              Copy floor {level}
+            </button>
+          )}
+        </div>
+      )}
     </>
   );
 }
@@ -446,6 +455,16 @@ function ExhibitProps({ e, edit }: { e: Exhibit; edit: (fn: (m: Museum) => void)
           <input type="text" value={card.place ?? ''} onChange={(ev) => setCard({ place: ev.target.value })} />
         </div>
       </div>
+      <div className="row">
+        <div>
+          <label>From</label>
+          <input type="text" placeholder="Who sent it" value={card.from ?? ''} onChange={(ev) => setCard({ from: ev.target.value })} />
+        </div>
+        <div>
+          <label>Country</label>
+          <input type="text" value={card.country ?? ''} onChange={(ev) => setCard({ country: ev.target.value })} />
+        </div>
+      </div>
       <label>Note</label>
       <textarea value={card.note ?? ''} onChange={(ev) => setCard({ note: ev.target.value })} />
       <label>Tags</label>
@@ -495,7 +514,10 @@ function WallProps({ w, edit }: { w: Wall; edit: (fn: (m: Museum) => void) => vo
   return (
     <>
       <h3>Wall</h3>
-      <div className="muted small">{wallLength(w).toFixed(1)} m long · drag the blue dots to change it</div>
+      <label>Length (m)</label>
+      <input type="number" min={0.2} max={60} step={0.1} value={Number(wallLength(w).toFixed(2))}
+        onChange={(e) => { const v = Number(e.target.value); if (v >= 0.2) edit((d) => setWallLength(d, w.id, v)); }} />
+      <div className="muted small">Or drag the blue dots at the wall ends.</div>
       <label>Style</label>
       <WallStylePicker onPick={apply} />
       <label>Surface</label>

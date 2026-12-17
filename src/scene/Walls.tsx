@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
-import { roundArch, wallFrame } from '../geometry';
+import { distToSegment, roundArch, wallFrame } from '../geometry';
 import { useStore } from '../store';
 import { byLevel, LevelGroup } from './LevelGroup';
 import type { Opening, Point, Wall, WallFinish } from '../types';
@@ -225,27 +225,42 @@ function crossing(p: Wall, q: Wall) {
   return { x: p.a.x + rx * t, z: p.a.z + rz * t };
 }
 
-/** Small square posts at wall ends, so corners look closed. */
+/** Small square posts where walls meet at a corner, so corners look closed. A free wall end has no post. */
 function Posts({ walls, height }: { walls: Wall[]; height: number }) {
   const posts = useMemo(() => {
-    const map = new Map<string, { x: number; z: number; t: number; colors: string[] }>();
-    const add = (p: Point, w: Wall, t = w.thickness) => {
+    const map = new Map<string, { x: number; z: number; t: number; colors: string[]; dirs: number[]; corner?: boolean }>();
+    const add = (p: Point, w: Wall, t = w.thickness, corner = false) => {
       const k = `${p.x.toFixed(2)},${p.z.toFixed(2)}`;
-      const o = map.get(k) ?? { x: p.x, z: p.z, t: 0, colors: [] };
+      const o = map.get(k) ?? { x: p.x, z: p.z, t: 0, colors: [], dirs: [] };
       o.t = Math.max(o.t, t);
       o.colors.push(w.colorLeft, w.colorRight);
+      o.dirs.push(Math.atan2(w.b.z - w.a.z, w.b.x - w.a.x));
+      if (corner) o.corner = true;
       map.set(k, o);
     };
     for (const w of walls) for (const p of [w.a, w.b]) add(p, w);
+    // A wall that ends on the side of another wall (a T): a post hides the overlapping tops.
+    for (const w of walls)
+      for (const p of [w.a, w.b])
+        for (const q of walls) {
+          if (q === w) continue;
+          const { d, cx, cz } = distToSegment(p, q.a, q.b);
+          const atEnd = Math.hypot(cx - q.a.x, cz - q.a.z) < 0.01 || Math.hypot(cx - q.b.x, cz - q.b.z) < 0.01;
+          if (d < q.thickness / 2 + 0.01 && !atEnd) add(p, w, Math.max(w.thickness, q.thickness), true);
+        }
     // Where two walls cross, a post hides their overlapping tops.
     for (let i = 0; i < walls.length; i++)
       for (let j = i + 1; j < walls.length; j++) {
         const p = crossing(walls[i], walls[j]);
         if (!p) continue;
-        add(p, walls[i]);
-        add(p, walls[j]);
+        add(p, walls[i], walls[i].thickness, true);
+        add(p, walls[j], walls[j].thickness, true);
       }
-    return [...map.values()].map((o) => ({ ...o, color: mostCommon(o.colors) }));
+    // A post only where walls meet at an angle. Two walls in one straight line need none.
+    const bent = (dirs: number[]) => dirs.some((d) => Math.abs(Math.sin(d - dirs[0])) > 0.05);
+    return [...map.values()]
+      .filter((o) => o.corner || (o.dirs.length >= 2 && bent(o.dirs)))
+      .map((o) => ({ ...o, color: mostCommon(o.colors) }));
   }, [walls]);
   return (
     <>

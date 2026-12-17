@@ -131,7 +131,7 @@ function PostcardTab({ q, setQ }: { q: string; setQ: (q: string) => void }) {
   const s = useStore();
   const file = useRef<HTMLInputElement>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
-  const cards = Object.values(s.postcards).filter((c) => !q || [c.title, c.place, c.date, ...c.tags].join(' ').toLowerCase().includes(q.toLowerCase()));
+  const cards = Object.values(s.postcards).filter((c) => !q || [c.title, c.place, c.from, c.country, c.date, ...c.tags].join(' ').toLowerCase().includes(q.toLowerCase()));
   const used = (id: string) => s.museum!.exhibits.some((e) => e.postcardId === id);
   return (
     <div className="panel catalog">

@@ -23,7 +23,7 @@ export interface WalkSettings {
 export type WallView = 'full' | 'cut' | 'low';
 export type CatalogTab = 'postcards' | 'openings' | 'objects' | 'stairs' | 'signs' | 'ceiling' | 'floors' | 'walls';
 
-interface State {
+export interface State {
   screen: 'home' | 'build' | 'visit' | 'library';
   museum: Museum | null;
   past: Museum[];
@@ -74,6 +74,18 @@ interface State {
   /** Visit: bump to jump back to the start point. */
   goStart: number;
   grabId: string | null;
+  /** Visit: the object you look at (not a postcard), with what a click does. */
+  hoverThing: { id: string; action: 'sit' | 'poke' } | null;
+  /** Visit: id of the seat you sit on. */
+  seatId: string | null;
+  /** Visit: last clicked object, for its small reaction. */
+  poke: { id: string; at: number } | null;
+  /** Visit: a short text near the center, like "Meow!". */
+  say: { text: string; at: number } | null;
+  /** Visit: floor lamps you switched off. */
+  lampOff: Record<string, boolean>;
+  /** Visit: soft shadows are on and the frame rate is low. */
+  lowFps: boolean;
   walk: WalkSettings;
 
   set: (p: Partial<State>) => void;
@@ -133,6 +145,12 @@ export const useStore = create<State>((set, get) => ({
   resumeHint: false,
   goStart: 0,
   grabId: null,
+  hoverThing: null,
+  seatId: null,
+  poke: null,
+  say: null,
+  lampOff: {},
+  lowFps: false,
   walk: loadWalk(),
 
   set: (p) => {

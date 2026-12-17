@@ -127,7 +127,7 @@ export function onStep(p: Point, s: Step) {
 
 export type Rect = { x0: number; z0: number; x1: number; z1: number };
 
-/** Box around the walls of one level, or null when it has no walls. */
+/** Box around the walls and painted floor of one level, or null when it has none. */
 export function levelBox(m: Museum, level: number): Rect | null {
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
   for (const w of m.walls) {
@@ -136,6 +136,16 @@ export function levelBox(m: Museum, level: number): Rect | null {
     for (const p of [w.a, w.b]) {
       x0 = Math.min(x0, p.x - t); x1 = Math.max(x1, p.x + t);
       z0 = Math.min(z0, p.z - t); z1 = Math.max(z1, p.z + t);
+    }
+  }
+  // Painted floor on this level counts too, so you can stand on it.
+  const g = m.settings.gridSize;
+  for (const f of m.floors) {
+    if (lv(f) !== level) continue;
+    for (const c of f.cells) {
+      const [i, j] = c.split(',').map(Number);
+      x0 = Math.min(x0, i * g); x1 = Math.max(x1, (i + 1) * g);
+      z0 = Math.min(z0, j * g); z1 = Math.max(z1, (j + 1) * g);
     }
   }
   return isFinite(x0) ? { x0, z0, x1, z1 } : null;

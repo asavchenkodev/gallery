@@ -1,4 +1,5 @@
-import { Canvas } from '@react-three/fiber';
+import { Canvas, useFrame } from '@react-three/fiber';
+import { useRef } from 'react';
 import { EffectComposer, N8AO } from '@react-three/postprocessing';
 import * as THREE from 'three';
 import { useStore } from '../store';
@@ -31,6 +32,7 @@ export function Scene() {
       {visit && <Ceiling />}
       {visit && <SkyDome />}
       {visit ? <WalkControls /> : <BuildControls />}
+      {visit && soft && <FpsWatch />}
       {visit && soft && (
         <EffectComposer multisampling={4}>
           <N8AO aoRadius={0.6} intensity={2.2} distanceFalloff={0.6} quality="medium" />
@@ -38,4 +40,21 @@ export function Scene() {
       )}
     </Canvas>
   );
+}
+
+/** Soft shadows cost a lot on slow PCs. After a few seconds, check the frame rate once. */
+function FpsWatch() {
+  const t = useRef({ time: 0, frames: 0, done: false });
+  useFrame((_, dt) => {
+    const w = t.current;
+    if (w.done) return;
+    w.time += dt;
+    if (w.time < 3) return; // the first seconds load things, skip them
+    w.frames++;
+    if (w.time < 8) return;
+    w.done = true;
+    const fps = w.frames / (w.time - 3);
+    if (fps < 30) useStore.getState().set({ lowFps: true });
+  });
+  return null;
 }

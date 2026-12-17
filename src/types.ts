@@ -17,6 +17,7 @@ export type DecorKind =
   | 'bench' | 'plant' | 'pedestal' | 'cat' | HostKind
   | 'sign' | 'arrow-sign' // wayfinding signs with your text
   | 'armchair' | 'tree' | 'floor-lamp' | 'rug' | 'bookshelf' | 'vase' | 'sitting-cat'
+  | 'chair' | 'stool' | 'cactus' | 'globe' | 'easel'
   | 'model' // your own 3D model, see modelId
   | 'asset'; // free model from public/assets, see assetId
 /** Decor that can hold postcards and plaques. */
@@ -121,6 +122,8 @@ export interface Postcard {
   title: string;
   date?: string;
   place?: string;
+  from?: string; // who sent it
+  country?: string;
   note?: string;
   tags: string[];
 }

@@ -192,7 +192,7 @@ function PostcardsTab() {
   }, [plans]);
 
   const cards = Object.values(s.postcards).filter((c) => {
-    const text = [c.title, c.place, c.date, c.note, ...c.tags].join(' ').toLowerCase();
+    const text = [c.title, c.place, c.from, c.country, c.date, c.note, ...c.tags].join(' ').toLowerCase();
     if (q && !q.toLowerCase().split(/\s+/).every((w) => text.includes(w))) return false;
     const w = where[c.id] ?? [];
     if (use === 'hung' && !w.length) return false;
@@ -241,7 +241,7 @@ function PostcardsTab() {
               <div className="pic" style={{ backgroundImage: `url(${s.images[c.frontImageId]?.thumb})` }} />
               <div className="t">{c.title || 'Untitled'}</div>
               <div className="muted small">
-                {[c.date, c.place, where[c.id]?.length ? 'in a gallery' : ''].filter(Boolean).join(' · ') || ' '}
+                {[c.date, c.place, c.country, where[c.id]?.length ? 'in a gallery' : ''].filter(Boolean).join(' · ') || ' '}
               </div>
             </div>
           ))}
@@ -287,6 +287,16 @@ function CardEditor({ c, where, onDeleted }: { c: Postcard; where: { museum: Mus
         <div>
           <label>Place</label>
           <input type="text" value={c.place ?? ''} onChange={(e) => set({ place: e.target.value })} />
+        </div>
+      </div>
+      <div className="row">
+        <div>
+          <label>From</label>
+          <input type="text" placeholder="Who sent it" value={c.from ?? ''} onChange={(e) => set({ from: e.target.value })} />
+        </div>
+        <div>
+          <label>Country</label>
+          <input type="text" value={c.country ?? ''} onChange={(e) => set({ country: e.target.value })} />
         </div>
       </div>
       <label>Note</label>

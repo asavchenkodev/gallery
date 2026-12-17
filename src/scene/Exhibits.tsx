@@ -86,8 +86,9 @@ export function ExhibitMesh({ e, ghost = false, hovered = false, selected = fals
   const aspect = info ? info.width / info.height : 1.4;
   const o = exhibitOuter(e, aspect);
   const pick = ghost ? undefined : { pick: { type: 'exhibit', id: e.id } };
-  const sub = [card.date, card.place].filter(Boolean).join(' · ');
-  const showLabel = !ghost && e.placement.kind === 'wall' && (card.title || sub);
+  const where = [[card.place, card.country].filter(Boolean).join(', '), card.date].filter(Boolean).join(' · ');
+  const label = { title: card.title, from: card.from, where, note: card.note };
+  const showLabel = !ghost && e.placement.kind === 'wall' && (card.title || card.from || where || card.note);
   const glow = hovered || selected;
   const front = e.frame === 'none' ? 0.023 : 0.033;
   // lying flat: no shadow box behind, thinner
@@ -119,9 +120,9 @@ export function ExhibitMesh({ e, ghost = false, hovered = false, selected = fals
           <meshStandardMaterial key={tex ? tex.uuid : 'loading'} map={tex} color={tex ? '#fff' : LOADING} roughness={0.55} transparent={ghost} opacity={ghost ? 0.75 : 1} polygonOffset polygonOffsetFactor={-2} />
         </mesh>
         {showLabel && (
-          <mesh position={[o.w / 2 + 0.16, -o.h / 2 + 0.07, 0.006]} userData={pick}>
-            <boxGeometry args={[0.14, 0.14, 0.006]} />
-            <meshStandardMaterial map={labelTexture(card.title, sub)} roughness={0.8} />
+          <mesh position={[o.w / 2 + 0.18, -o.h / 2 + 0.09, 0.006]} userData={pick}>
+            <boxGeometry args={[0.18, 0.18, 0.006]} />
+            <meshStandardMaterial map={labelTexture(label)} roughness={0.8} />
           </mesh>
         )}
       </group>

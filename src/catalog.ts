@@ -47,16 +47,21 @@ export type ObjectCategory = 'Seating' | 'Tables and cases' | 'Plants' | 'Home t
 export const OBJECTS: { kind: DecorKind; name: string; category: ObjectCategory; note: string }[] = [
   { kind: 'bench', name: 'Curved bench', category: 'Seating', note: 'Oak bench, seats two' },
   { kind: 'armchair', name: 'Armchair', category: 'Seating', note: 'Soft reading chair' },
+  { kind: 'chair', name: 'Wooden chair', category: 'Seating', note: 'Simple chair with a back' },
+  { kind: 'stool', name: 'Stool', category: 'Seating', note: 'Round stool, no back' },
   { kind: 'table', name: 'Table', category: 'Tables and cases', note: 'Holds postcards and text' },
   { kind: 'glass-case', name: 'Glass case', category: 'Tables and cases', note: 'Postcards under glass' },
   { kind: 'stand', name: 'Stand', category: 'Tables and cases', note: 'Slanted top for one card or text' },
   { kind: 'pedestal', name: 'Pedestal', category: 'Tables and cases', note: 'With a small sculpture' },
   { kind: 'plant', name: 'Plant', category: 'Plants', note: 'Leafy plant in a pot' },
   { kind: 'tree', name: 'Indoor tree', category: 'Plants', note: 'Tall olive tree' },
+  { kind: 'cactus', name: 'Cactus', category: 'Plants', note: 'Tall cactus in a pot' },
   { kind: 'floor-lamp', name: 'Floor lamp', category: 'Home touches', note: 'Gives warm light' },
   { kind: 'rug', name: 'Rug', category: 'Home touches', note: 'Soft round rug' },
   { kind: 'bookshelf', name: 'Bookshelf', category: 'Home touches', note: 'Books and a few things' },
   { kind: 'vase', name: 'Vase', category: 'Home touches', note: 'Tall ceramic vase' },
+  { kind: 'globe', name: 'Globe', category: 'Home touches', note: 'Old globe on a stand, it turns' },
+  { kind: 'easel', name: 'Easel', category: 'Home touches', note: 'Wooden easel with a painting' },
   { kind: 'cat', name: 'Sleeping cat', category: 'Cats', note: 'Put it on a bench for a nap' },
   { kind: 'sitting-cat', name: 'Sitting cat', category: 'Cats', note: 'Watches your visitors' },
   { kind: 'sign', name: 'Floor sign', category: 'Signs', note: 'Board on a stand with your text and an arrow' },
@@ -101,6 +106,7 @@ export const ASSET_BY_ID: Record<string, AssetModel> = Object.fromEntries(ASSETS
 /** Body radius for walking collision. 0 = you can walk over it. */
 export const OBJECT_RADIUS: Partial<Record<DecorKind, number>> = {
   sign: 0.25, 'arrow-sign': 0.08, plant: 0.22, pedestal: 0.3, armchair: 0.4, tree: 0.3, 'floor-lamp': 0.15, bookshelf: 0.45, vase: 0.15, 'sitting-cat': 0.12,
+  chair: 0.25, stool: 0.18, cactus: 0.15, globe: 0.2, easel: 0.3,
 };
 
 /** Small line icons for the object library, 24x24. */
@@ -119,6 +125,11 @@ export const OBJECT_ICONS: Record<string, string> = {
   vase: 'M10 3h4M10 3c0 3-3 4-3 9s2 9 5 9 5-4 5-9-3-6-3-9',
   cat: 'M4 16c0-4 4-6 8-6s8 2 8 6H4zM16 10l1-3 2 3M5 17c-1 2 3 3 6 3',
   'sitting-cat': 'M9 21c-2 0-3-3-3-7s2-6 3-7M9 7l-1-3 3 2h2l3-2-1 3c1 1 1 3 0 4M15 11c2 2 3 5 3 7s-1 3-3 3H9',
+  chair: 'M8 3v9M16 3v9M8 6h8M6 12h12M7 12v8M17 12v8',
+  stool: 'M6 9h12M8 9l-2 11M16 9l2 11M7 15h10',
+  cactus: 'M9 21h6l1-4H8zM12 17V5M12 12H9V8M12 10h3V7',
+  globe: 'M12 3a6 6 0 110 12 6 6 0 010-12zM6 9h12M12 15v3M8 21h8M12 18v3',
+  easel: 'M12 3l-6 18M12 3l6 18M12 3v18M7 7h10v7H7z',
   plate: 'M4 7h16v10H4zM7 11h10M7 14h6',
   stairs: 'M4 20h4v-4h4v-4h4V8h4V4',
   sign: 'M6 4h12v9H6zM12 13v7M8 20h8M9 8.5h5M12 6.5l2 2-2 2',

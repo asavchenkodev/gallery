@@ -201,20 +201,30 @@ export function skyTexture(mood: 'day' | 'evening') {
 }
 
 /** Text label texture for the small card beside a postcard. */
-export function labelTexture(title: string, sub: string) {
-  const key = 'label:' + title + '|' + sub;
-  return canvasTexture(key, 256, (g) => {
+/** Label next to a postcard, like in an art gallery: title, from, place and date, note. */
+export function labelTexture(l: { title: string; from?: string; where?: string; note?: string }) {
+  const key = 'label2:' + [l.title, l.from, l.where, l.note].join('|');
+  return canvasTexture(key, 512, (g) => {
     g.fillStyle = '#fbfaf7';
-    g.fillRect(0, 0, 256, 256);
+    g.fillRect(0, 0, 512, 512);
+    let y = 62;
     g.fillStyle = '#2b2a28';
-    g.font = '600 26px system-ui, sans-serif';
-    wrap(g, title || 'Untitled', 20, 46, 216, 30, 3);
-    g.fillStyle = '#77736c';
-    g.font = '20px system-ui, sans-serif';
-    wrap(g, sub, 20, 170, 216, 24, 3);
+    g.font = '600 40px Georgia, "Times New Roman", serif';
+    y = wrap(g, l.title || 'Untitled', 34, y, 444, 46, 2) + 46;
+    g.fillStyle = '#55514b';
+    g.font = '30px system-ui, sans-serif';
+    if (l.from) y = wrap(g, 'From ' + l.from, 34, y, 444, 36, 1) + 36;
+    if (l.where) y = wrap(g, l.where, 34, y, 444, 36, 2) + 36;
+    if (l.note) {
+      y += 14;
+      g.fillStyle = '#77736c';
+      g.font = 'italic 27px system-ui, sans-serif';
+      wrap(g, l.note, 34, y, 444, 34, Math.max(1, Math.floor((490 - y) / 34) + 1));
+    }
   });
 }
 
+/** Draw text in lines. Returns the y of the last line. */
 function wrap(g: CanvasRenderingContext2D, text: string, x: number, y: number, maxW: number, lh: number, maxLines: number) {
   const words = text.split(/\s+/);
   let line = '';
@@ -229,6 +239,7 @@ function wrap(g: CanvasRenderingContext2D, text: string, x: number, y: number, m
     } else line = test;
   }
   if (line) g.fillText(line, x, y);
+  return y;
 }
 
 /** Text for a plaque. Returns the texture and its width / height. */

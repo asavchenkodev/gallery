@@ -2,6 +2,7 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { bounds, clampOpening, onWall, OPENING_DEFAULTS, pointOnWall, projectToWall, snap, uid, wallFrame, wallLength } from '../geometry';
+import { fitToWall } from '../decorFit';
 import { addWalls, removeOverlaps, roomWalls, styleProps } from '../library';
 import { getMuseum, useStore } from '../store';
 import type { Decor, Exhibit, Plaque, Museum, Opening, Point, Selection, Skylight, Stair, Wall } from '../types';
@@ -88,6 +89,13 @@ export function BuildControls() {
   };
   const grid = () => getMuseum().settings.gridSize;
   const snapP = (p: Point, g = grid()): Point => ({ x: snap(p.x, g), z: snap(p.z, g) });
+  /** Wall end: straight along x or z, unless you drag far to the side. */
+  const wallEnd = (a: Point, p: Point) => {
+    const dx = p.x - a.x, dz = p.z - a.z;
+    if (Math.abs(dz) < Math.abs(dx) * 0.45) return snapP({ x: p.x, z: a.z });
+    if (Math.abs(dx) < Math.abs(dz) * 0.45) return snapP({ x: a.x, z: p.z });
+    return snapP(p);
+  };
 
   /** Where a postcard would go for the current ray: a wall, a table, a stand or a case. */
   const exhibitTarget = (base: Exhibit | null, postcardId: string) => {
@@ -177,6 +185,7 @@ export function BuildControls() {
         case 'decor': {
           if ((s.decorKind === 'model' || s.decorKind === 'asset') && !s.modelId) return;
           const d: Decor = { id: uid(), kind: s.decorKind, ...snapP(g, 0.25), angle: 0, ...decorRef(s.decorKind, s.modelId), ...lvl(s.level) };
+          fitToWall(getMuseum(), d);
           s.change((m) => void m.decor.push(d));
           return;
         }
@@ -250,7 +259,7 @@ export function BuildControls() {
         placeCamera();
         return;
       }
-      if (d?.kind === 'wall') return setPreview({ kind: 'line', a: d.start, b: snapP(g) });
+      if (d?.kind === 'wall') return setPreview({ kind: 'line', a: d.start, b: wallEnd(d.start, g) });
       if (d?.kind === 'room') return setPreview({ kind: 'rect', a: d.start, b: snapP(g), fill: false });
       if (d?.kind === 'floor') {
         const gs = grid();
@@ -294,7 +303,11 @@ export function BuildControls() {
         const t = exhibitTarget(null, s.placeCardId);
         return setPreview(t ? { kind: 'exhibit', ...t } : null);
       }
-      if (s.tool === 'decor') return setPreview({ kind: 'decor', d: { id: 'ghost', kind: s.decorKind, ...snapP(g, 0.25), angle: 0, ...decorRef(s.decorKind, s.modelId) } });
+      if (s.tool === 'decor') {
+        const gd: Decor = { id: 'ghost', kind: s.decorKind, ...snapP(g, 0.25), angle: 0, ...decorRef(s.decorKind, s.modelId), ...lvl(s.level) };
+        fitToWall(getMuseum(), gd);
+        return setPreview({ kind: 'decor', d: gd });
+      }
       if (s.tool === 'stairs') return setPreview({ kind: 'stair', st: { id: 'ghost', level: s.level, kind: s.stairKind, ...snapP(g, 0.25), angle: 0, width: 1 } });
       if (s.tool === 'skylight') {
         const k = s.skylightKind;
@@ -317,7 +330,7 @@ export function BuildControls() {
       setRay(ev.clientX, ev.clientY);
       const g = groundAt();
       if (d.kind === 'wall' && g) {
-        const b = snapP(g);
+        const b = wallEnd(d.start, g);
         if (Math.hypot(b.x - d.start.x, b.z - d.start.z) >= grid() - 1e-6) {
           const w: Wall = { id: uid(), a: d.start, b, ...styleProps(s.wallStyle), ...lvl(s.level) };
           s.change((m) => addWalls(m, [w]));
@@ -659,6 +672,8 @@ function dragItem(d: Extract<Drag, { kind: 'move' }>, g: Point) {
       if (o && n) {
         n.x = o.x + snap(g.x - d.start.x, 0.25);
         n.z = o.z + snap(g.z - d.start.z, 0.25);
+        n.angle = o.angle;
+        fitToWall(m, n);
       }
     }, false);
     return;
@@ -694,6 +709,23 @@ function dragItem(d: Extract<Drag, { kind: 'move' }>, g: Point) {
     }, false);
     return;
   }
+}
+
+/** Make a wall shorter or longer. Its start stays. Walls joined at its end move with it. */
+export function setWallLength(m: Museum, id: string, len: number) {
+  const w = m.walls.find((w) => w.id === id);
+  if (!w || len < 0.1) return;
+  const l = wallLength(w);
+  if (l < 1e-6) return;
+  const old = { ...w.b };
+  const nb = { x: w.a.x + ((w.b.x - w.a.x) / l) * len, z: w.a.z + ((w.b.z - w.a.z) / l) * len };
+  for (const x of m.walls) {
+    if (lv(x) !== lv(w)) continue;
+    if (samePt(x.a, old)) x.a = { ...nb };
+    if (samePt(x.b, old)) x.b = { ...nb };
+  }
+  m.walls = m.walls.filter((w) => wallLength(w) > 0.05);
+  fitToWalls(m);
 }
 
 /** Keep openings and postcards inside their (maybe shorter) walls. */

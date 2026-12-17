@@ -125,6 +125,11 @@ label { display: block; color: var(--muted); font-size: 12px; margin: 10px 0 4px
 /* ---------- Visit ---------- */
 .crosshair { position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: rgba(255,255,255,0.9); box-shadow: 0 0 0 1px rgba(0,0,0,0.25); pointer-events: none; }
 .look-hint { position: absolute; left: 50%; top: calc(50% + 28px); transform: translateX(-50%); background: rgba(20,18,15,0.55); color: #fff; padding: 5px 12px; border-radius: 20px; font-size: 13px; pointer-events: none; }
+.fps-hint { top: 14px; left: 50%; transform: translateX(-50%); padding: 6px 14px; font-size: 13px; pointer-events: none; }
+.fps-warn { margin: 12px 0 4px; padding: 8px 10px; border-radius: 8px; background: #fff4ef; color: #a5422f; font-size: 13px; }
+.fps-warn button { margin-left: 6px; }
+.say { position: absolute; left: 50%; top: calc(50% - 64px); transform: translateX(-50%); background: #fff; color: #2b2925; padding: 6px 14px; border-radius: 16px; font-size: 15px; box-shadow: var(--shadow); pointer-events: none; animation: say-pop 1.5s ease-out forwards; }
+@keyframes say-pop { 0% { opacity: 0; transform: translate(-50%, 6px); } 12% { opacity: 1; transform: translate(-50%, 0); } 80% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -8px); } }
 .pause { position: absolute; inset: 0; background: rgba(30, 26, 20, 0.35); display: flex; align-items: center; justify-content: center; }
 .pause .box { background: #fff; border-radius: 16px; padding: 28px 32px; width: 380px; box-shadow: 0 10px 40px rgba(0,0,0,0.2); }
 .pause h2 { margin: 0 0 4px; font-size: 20px; }

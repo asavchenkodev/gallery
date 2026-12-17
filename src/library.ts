@@ -3,6 +3,7 @@ import { db } from './db';
 import { projectToWall, uid } from './geometry';
 import { poseOf } from './placement';
 import { lv, placementLevel } from './levels';
+import { fitToWall } from './decorFit';
 import { addImage, editImage, makeSampleBack, makeSampleCard } from './images';
 import { useStore, type ImageInfo } from './store';
 import type { Decor, ImageAsset, ModelAsset, Museum, Point, Postcard, Wall, WallStyle } from './types';
@@ -226,6 +227,7 @@ export async function openMuseum(id: string) {
   if (!rec) return;
   rec.plan.plaques ??= []; // museums made before plaques existed
   removeOverlaps(rec.plan); // older museums could have walls on top of each other
+  for (const d of rec.plan.decor) fitToWall(rec.plan, d, false); // objects inside a wall flicker
   await loadLibrary();
   const b = rec.plan.walls.length ? centerOf(rec.plan) : { x: 0, z: 0 };
   useStore.setState({
@@ -422,4 +424,20 @@ export async function saveWallStyle(style: Omit<WallStyle, 'id'>) {
 export async function deleteWallStyle(id: string) {
   await db.wallStyles.delete(id);
   useStore.setState((s) => ({ wallStyles: s.wallStyles.filter((x) => x.id !== id) }));
+}
+
+/** Start an empty floor with the same walls and windows as the floor below. */
+export function copyLevelBelow(m: Museum, level: number) {
+  if (level < 1 || m.walls.some((w) => lv(w) === level)) return;
+  const ids = new Map<string, string>();
+  for (const w of m.walls) {
+    if (lv(w) !== level - 1) continue;
+    const id = uid();
+    ids.set(w.id, id);
+    m.walls.push({ ...w, id, a: { ...w.a }, b: { ...w.b }, level });
+  }
+  for (const o of [...m.openings]) {
+    const id = ids.get(o.wallId);
+    if (id && o.kind === 'window') m.openings.push({ ...o, id: uid(), wallId: id });
+  }
 }

@@ -4,10 +4,10 @@ import * as THREE from 'three';
 import { bounds, collisionSegments, distToSegment } from '../geometry';
 import { ASSET_BY_ID, OBJECT_RADIUS } from '../catalog';
 import { HOSTS, isHost, placementFromHits } from '../placement';
-import { getMuseum, useStore } from '../store';
+import { getMuseum, useStore, type State } from '../store';
 import { blocked, groundAt, holeRails, stairShape, levelHeight, levelY, lv, MAX_LEVELS, walkSurfaces } from '../levels';
 import { exhibitSize, findPick, pickHits } from './Exhibits';
-import type { Museum, Point } from '../types';
+import type { Decor, Museum, Point } from '../types';
 import { wrapAngle } from './BuildControls';
 import { lockMouse, makeJumpFilter } from '../pointerLock';
 
@@ -20,6 +20,19 @@ const MARGIN = 4; // how far you can walk outside the building
 const BODY = 0.25;
 const REACH = 5; // how far you can look at a postcard
 
+
+const SEAT_KINDS = new Set(['bench', 'armchair', 'chair', 'stool']);
+const NO_POKE = new Set(['table', 'glass-case', 'stand', 'rug', 'sign', 'arrow-sign', 'bookshelf', 'model']);
+const CAT_SAYS = ['Meow!', 'Purr…', 'Mrrr?', 'Meow meow!', 'Prrrr…'];
+const SIT_EYE = 1.15; // eye height when you sit
+
+/** What a click does with this object in Visit mode, or null. */
+function actionOf(d: Decor): 'sit' | 'poke' | null {
+  const a = d.assetId ? ASSET_BY_ID[d.assetId] : undefined;
+  if (SEAT_KINDS.has(d.kind) || a?.category === 'Seating') return 'sit';
+  if (NO_POKE.has(d.kind)) return null;
+  return 'poke';
+}
 
 /** Things you bump into: wall pieces and furniture. */
 function obstacles(m: Museum, level = 0) {
@@ -92,9 +105,42 @@ export function WalkControls() {
   const center = useMemo(() => new THREE.Vector2(0, 0), []);
   const museum = useStore((s) => s.museum)!;
   const segsByLevel = useMemo(() => Array.from({ length: MAX_LEVELS }, (_, l) => obstacles(museum, l)), [museum.walls, museum.openings, museum.decor, museum.stairs]); // eslint-disable-line
-  const surfaces = useMemo(() => walkSurfaces(museum), [museum.walls, museum.stairs, museum.settings.wallHeight]); // eslint-disable-line
+  const surfaces = useMemo(() => walkSurfaces(museum), [museum.walls, museum.stairs, museum.floors, museum.settings.wallHeight]); // eslint-disable-line
   const y = useRef(0); // feet height
   const vy = useRef(0);
+
+  /** Sit down on a seat and look where it faces. */
+  const sit = (id: string) => {
+    const s = useStore.getState();
+    const d = s.museum!.decor.find((x) => x.id === id);
+    if (!d) return;
+    keys.current.clear();
+    vel.current = { x: 0, z: 0 };
+    look.current = { yaw: d.angle + Math.PI, pitch: -0.05 };
+    s.set({ seatId: id, hoverThing: null });
+  };
+  /** Stand up in front of the seat. */
+  const stand = () => {
+    const s = useStore.getState();
+    const d = s.museum!.decor.find((x) => x.id === s.seatId);
+    s.set({ seatId: null });
+    if (!d) return;
+    const m = s.museum!;
+    pos.current = { x: d.x + Math.sin(d.angle) * 0.8, z: d.z + Math.cos(d.angle) * 0.8 };
+    y.current = levelY(m, lv(d));
+    resolve(pos.current, obstacles(m, lv(d)));
+  };
+  /** A small reaction: a cat talks, a plant sways, a lamp turns on or off. */
+  const poke = (id: string) => {
+    const s = useStore.getState();
+    const d = s.museum!.decor.find((x) => x.id === id);
+    if (!d) return;
+    const now = performance.now();
+    const p: Partial<ReturnType<typeof useStore.getState>> = { poke: { id, at: now } };
+    if (d.kind === 'cat' || d.kind === 'sitting-cat') p.say = { text: CAT_SAYS[Math.floor(Math.random() * CAT_SAYS.length)], at: now };
+    if (d.kind === 'floor-lamp') p.lampOff = { ...s.lampOff, [id]: !s.lampOff[id] };
+    s.set(p);
+  };
 
   // Start at the start marker.
   const goStart = useStore((s) => s.goStart);
@@ -107,6 +153,7 @@ export function WalkControls() {
     y.current = levelY(m, lv(sp));
     vy.current = 0;
     resolve(pos.current, obstacles(m, lv(sp)));
+    useStore.getState().set({ seatId: null, hoverThing: null });
   }, [goStart]);
 
   useEffect(() => {
@@ -122,7 +169,7 @@ export function WalkControls() {
       // Build mode starts where you stopped walking.
       const s = useStore.getState();
       const level = s.museum ? Math.max(0, Math.min(MAX_LEVELS - 1, Math.floor((y.current + 0.5) / levelHeight(s.museum)))) : 0;
-      s.set({ cam: { ...s.cam, x: pos.current.x, z: pos.current.z, yaw: look.current.yaw }, level });
+      s.set({ cam: { ...s.cam, x: pos.current.x, z: pos.current.z, yaw: look.current.yaw }, level, seatId: null, hoverThing: null });
       if (document.pointerLockElement) document.exitPointerLock();
     };
   }, [camera]);
@@ -174,13 +221,24 @@ export function WalkControls() {
       if (s.hoverId) {
         keys.current.clear();
         s.set({ viewerId: s.hoverId });
+        return;
       }
+      if (s.seatId) return stand();
+      if (s.hoverThing?.action === 'sit') return sit(s.hoverThing.id);
+      if (s.hoverThing?.action === 'poke') poke(s.hoverThing.id);
     };
     const kd = (e: KeyboardEvent) => {
       if (document.pointerLockElement !== el) return;
       const s = useStore.getState();
       if (s.viewerId) return; // the postcard view handles its own keys
+      if (s.seatId) {
+        // Sitting: E or a walk key stands you up.
+        if (['KeyE', 'KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) stand();
+        if (e.code !== 'KeyE') keys.current.add(e.code);
+        return;
+      }
       keys.current.add(e.code);
+      if (e.code === 'KeyE' && !s.grabId && !s.hoverId && s.hoverThing?.action === 'sit') return sit(s.hoverThing.id);
       if (e.code === 'KeyE') {
         if (s.grabId) {
           s.undo(); // put it back where it was
@@ -226,6 +284,18 @@ export function WalkControls() {
       }
     }
     const s = useStore.getState();
+    if (s.seatId) {
+      const d = s.museum!.decor.find((x) => x.id === s.seatId);
+      if (d) {
+        camera.position.set(d.x + Math.sin(d.angle) * 0.05, levelY(s.museum!, lv(d)) + SIT_EYE, d.z + Math.cos(d.angle) * 0.05);
+        camera.rotation.set(look.current.pitch, look.current.yaw, 0, 'YXZ');
+        camera.updateMatrixWorld();
+        pos.current = { x: d.x, z: d.z };
+        lookAt(s);
+        return;
+      }
+      s.set({ seatId: null });
+    }
     const k = keys.current;
     const f = (k.has('KeyW') || k.has('ArrowUp') ? 1 : 0) - (k.has('KeyS') || k.has('ArrowDown') ? 1 : 0);
     const r = (k.has('KeyD') || k.has('ArrowRight') ? 1 : 0) - (k.has('KeyA') || k.has('ArrowLeft') ? 1 : 0);
@@ -277,7 +347,11 @@ export function WalkControls() {
     camera.rotation.set(look.current.pitch, yaw, 0, 'YXZ');
     camera.updateMatrixWorld();
 
-    // What are we looking at?
+    lookAt(s);
+  });
+
+  /** What are we looking at? */
+  function lookAt(s: ReturnType<typeof useStore.getState>) {
     ray.setFromCamera(center, camera);
     ray.far = s.grabId ? 8 : REACH;
     const hits = ray.intersectObjects(scene.children, true);
@@ -286,14 +360,21 @@ export function WalkControls() {
       return;
     }
     let hover: string | null = null;
+    let thing: State['hoverThing'] = null;
     for (const h of hits) {
       const pk = findPick(h.object);
-      if (!pk) continue;
+      if (!pk || (pk.type === 'decor' && pk.id === s.seatId)) continue;
       if (pk.type === 'exhibit') hover = pk.id;
+      if (pk.type === 'decor' && h.distance < 3) {
+        const d = s.museum!.decor.find((x) => x.id === pk.id);
+        const action = d ? actionOf(d) : null;
+        if (action && !(action === 'sit' && s.seatId)) thing = { id: pk.id, action };
+      }
       break;
     }
     if (hover !== s.hoverId) s.set({ hoverId: hover });
-  });
+    if (thing?.id !== s.hoverThing?.id || thing?.action !== s.hoverThing?.action) s.set({ hoverThing: thing });
+  }
 
   return null;
 }
