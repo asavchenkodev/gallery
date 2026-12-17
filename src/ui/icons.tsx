@@ -14,7 +14,8 @@ const paths: Record<string, string> = {
   delete: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v6M14 11v6',
   copy: 'M14 4l6 6-9 9H5v-6zM12 6l6 6',
   cards: 'M4 6h12v10H4zM8 19h12V9',
-  build: 'M14 6l4 4M4 20l3-1 11-11-2-2L5 17z',
+  // house with a hammer
+  build: 'M2 12l9-8 3.5 3.1M4 10.5V20h3M13 20h5v-5M15 6l5 5-2 2-5-5zM16 11l-8 8a.7.7 0 01-1-1l8-8',
   play: 'M7 4.5v15l12-7.5z',
 };
 
