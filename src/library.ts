@@ -228,6 +228,15 @@ export async function openMuseum(id: string) {
   rec.plan.plaques ??= []; // museums made before plaques existed
   removeOverlaps(rec.plan); // older museums could have walls on top of each other
   for (const d of rec.plan.decor) fitToWall(rec.plan, d, false); // objects inside a wall flicker
+  // Older galleries had one spotlight look for all postcards. Give it to each postcard.
+  const old = rec.plan.settings.spots;
+  if (old) {
+    for (const e of rec.plan.exhibits) {
+      if (!old.on) e.light = false;
+      e.spot = { power: old.power, angle: old.angle, softness: old.softness };
+    }
+    delete rec.plan.settings.spots;
+  }
   await loadLibrary();
   const b = rec.plan.walls.length ? centerOf(rec.plan) : { x: 0, z: 0 };
   useStore.setState({

@@ -20,7 +20,7 @@ export interface WalkSettings {
   softShadows: boolean;
 }
 
-export type WallView = 'full' | 'cut' | 'low';
+export type WallView = 'full' | 'low';
 export type CatalogTab = 'postcards' | 'openings' | 'objects' | 'stairs' | 'signs' | 'ceiling' | 'floors' | 'walls';
 
 export interface State {

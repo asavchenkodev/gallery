@@ -89,30 +89,32 @@ export function TopBar() {
       </button>
       <input className="name" type="text" value={m.name} onChange={(e) => s.change((d) => void (d.name = e.target.value), false)} />
       <div className="seg">
-        <button className={s.screen === 'build' ? 'on' : ''} onClick={() => s.set({ screen: 'build' })}>
-          Build
-        </button>
-        <button className={s.screen === 'visit' ? 'on' : ''} onClick={() => s.set({ screen: 'visit', selected: null })}>
-          Visit
-        </button>
-      </div>
-      <div className="seg">
         {(['day', 'evening'] as const).map((k) => (
           <button key={k} className={m.settings.lightMood === k ? 'on' : ''} onClick={() => s.change((d) => void (d.settings.lightMood = k))}>
             {k === 'day' ? 'Day' : 'Evening'}
           </button>
         ))}
       </div>
+      {s.screen === 'build' && (
+        <div className="seg" title="Wall view">
+          {(['full', 'low'] as const).map((v) => (
+            <button key={v} className={s.wallView === v ? 'on' : ''} onClick={() => s.set({ wallView: v })}>
+              {v === 'full' ? 'Walls up' : 'Low'}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="seg modes">
+        <button className={s.screen === 'build' ? 'on' : ''} onClick={() => s.set({ screen: 'build' })} title="Build your gallery">
+          <Icon name="build" /> Build
+        </button>
+        <button className={s.screen === 'visit' ? 'on' : ''} onClick={() => s.set({ screen: 'visit', selected: null })} title="Walk through your gallery">
+          <Icon name="play" /> Visit
+        </button>
+      </div>
       <div className="grow" />
       {s.screen === 'build' && (
         <>
-          <div className="seg" title="Wall view">
-            {(['full', 'cut', 'low'] as const).map((v) => (
-              <button key={v} className={s.wallView === v ? 'on' : ''} onClick={() => s.set({ wallView: v })}>
-                {v === 'full' ? 'Walls up' : v === 'cut' ? 'Cut' : 'Low'}
-              </button>
-            ))}
-          </div>
           <ViewControls />
           <button className="ghost icon-btn" data-tip="Undo (Ctrl+Z)" disabled={!s.past.length} onClick={s.undo}>
             <Icon name="undo" />
@@ -422,7 +424,6 @@ function Props() {
         ))}
       </select>
       <Num label="Wall height" value={m.settings.wallHeight} min={2.8} max={5} step={0.1} onChange={(v) => edit((d) => void (d.settings.wallHeight = v))} />
-      <SpotProps />
       <div className="muted small" style={{ marginTop: 14 }}>
         Click something to change it. Visit mode starts at the green marker. Drag it to move it, R to turn it.
       </div>
@@ -480,11 +481,7 @@ function ExhibitProps({ e, edit }: { e: Exhibit; edit: (fn: (m: Museum) => void)
         <input type="checkbox" checked={e.mat} onChange={(ev) => set({ mat: ev.target.checked })} /> White mat around the picture
       </label>
       <Num label="Width" value={e.width} min={0.3} max={2.5} step={0.05} onChange={(v) => set({ width: v })} />
-      {pl && (
-        <label className="check">
-          <input type="checkbox" checked={e.light !== false} onChange={(ev) => set({ light: ev.target.checked })} /> Spotlight on this postcard
-        </label>
-      )}
+      {pl && <SpotProps e={e} set={set} />}
       {e.placement.kind !== 'wall' && (
         <div className="btns">
           <button onClick={() => set({ placement: { ...(e.placement as HostPlacement), angle: (e.placement as HostPlacement).angle + Math.PI / 2 } })}>Turn on table</button>

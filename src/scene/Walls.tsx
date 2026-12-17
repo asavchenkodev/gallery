@@ -14,7 +14,7 @@ export function useViewHeight(level?: number) {
   const h = useStore((s) => s.museum?.settings.wallHeight ?? 3.6);
   // lower floors are always drawn whole
   if (screen !== 'build' || view === 'full' || (level !== undefined && level < cur)) return h;
-  return view === 'cut' ? 2.0 : 0.25;
+  return 0.25; // low view (the old cut view is gone)
 }
 
 function openingPath(o: Opening): THREE.Path {

@@ -6,7 +6,7 @@ import { bounds, onWall, pointOnWall } from '../geometry';
 import { useStore } from '../store';
 import { clipToSlab, levelBox, levelHeight, levelY, lv, MAX_LEVELS, SLAB, slabOf, stairShape } from '../levels';
 import { useLevelShown } from './LevelGroup';
-import type { FloorMaterial, Museum, Skylight, SpotSettings } from '../types';
+import type { Exhibit, FloorMaterial, Museum, Skylight, SpotLook } from '../types';
 import { floorTexture, skyTexture } from './textures';
 
 export const MOODS = {
@@ -269,9 +269,8 @@ function Rails({ museum }: { museum: Museum }) {
   const h = museum.settings.wallHeight;
   const items = useMemo(() => {
     const out: { x: number; y: number; z: number; angle: number }[] = [];
-    const spots = spotSettings(museum);
     for (const e of museum.exhibits) {
-      if (!spots.on || e.light === false) continue;
+      if (e.light === false) continue;
       const pl = onWall(e);
       const w = pl && museum.walls.find((w) => w.id === pl.wallId);
       if (!pl || !w) continue;
@@ -279,7 +278,7 @@ function Rails({ museum }: { museum: Museum }) {
       out.push({ ...p, y: h + levelY(museum, lv(w)) });
     }
     return out;
-  }, [museum.exhibits, museum.walls, museum.settings.spots]);
+  }, [museum.exhibits, museum.walls]);
   return (
     <group>
       {items.map((p, i) => (
@@ -316,10 +315,11 @@ export function SkyDome() {
 
 const SPOTS = 8;
 
-export const SPOT_DEFAULTS: SpotSettings = { on: true, power: 1, angle: 0.42, softness: 0.75 };
+export const SPOT_DEFAULTS: SpotLook = { power: 1, angle: 0.42, softness: 0.75 };
 
-export function spotSettings(m: Museum): SpotSettings {
-  return { ...SPOT_DEFAULTS, ...m.settings.spots };
+/** Spotlight look of one postcard. */
+export function spotOf(e: Exhibit): SpotLook {
+  return { ...SPOT_DEFAULTS, ...e.spot };
 }
 
 export function Lighting({ visit }: { visit: boolean }) {
@@ -370,17 +370,16 @@ export function Lighting({ visit }: { visit: boolean }) {
     timer.current = 0.25;
     const state = useStore.getState().museum!;
     const cam = camera.position;
-    const set = spotSettings(state);
     const list = state.exhibits
       .map((e) => {
-        if (!set.on || e.light === false) return null;
+        if (e.light === false) return null;
         const pl = onWall(e);
         const w = pl && state.walls.find((w) => w.id === pl.wallId);
         if (!pl || !w) return null;
         const p = pointOnWall(w, pl.offset, pl.side, 0);
         const f = pointOnWall(w, pl.offset, pl.side, 1.1);
         const ly = levelY(state, lv(w));
-        return { p, f, ly, h: pl.height + ly, d: (p.x - cam.x) ** 2 + (p.z - cam.z) ** 2 + ((ly + 1.6 - cam.y) * 3) ** 2 };
+        return { p, f, ly, look: spotOf(e), h: pl.height + ly, d: (p.x - cam.x) ** 2 + (p.z - cam.z) ** 2 + ((ly + 1.6 - cam.y) * 3) ** 2 };
       })
       .filter((x) => x !== null)
       .sort((a, b) => a.d - b.d);
@@ -392,9 +391,9 @@ export function Lighting({ visit }: { visit: boolean }) {
         s.intensity = 0;
         return;
       }
-      s.intensity = mood.spotPower * set.power;
-      s.angle = set.angle;
-      s.penumbra = set.softness;
+      s.intensity = mood.spotPower * it.look.power;
+      s.angle = it.look.angle;
+      s.penumbra = it.look.softness;
       s.position.set(it.f.x, it.ly + H - 0.25, it.f.z);
       s.target.position.set(it.p.x, it.h, it.p.z);
       s.target.updateMatrixWorld();

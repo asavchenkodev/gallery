@@ -36,7 +36,7 @@ export interface Museum {
     wallHeight: number;
     lightMood: LightMood;
     floor: FloorMaterial; // floor under everything
-    spots?: SpotSettings; // postcard spotlights, default SPOT_DEFAULTS
+    spots?: SpotSettings; // old: one look for all spotlights. Now each postcard has its own (Exhibit.spot).
   };
   spawn: Point & { angle: number; level?: number }; // where Visit mode starts
   stairs?: Stair[];
@@ -152,9 +152,12 @@ export interface Exhibit {
   frame: FrameStyle;
   mat: boolean;
   light?: boolean; // spotlight on this postcard, default true
+  spot?: Partial<SpotLook>; // its spotlight look, default SPOT_DEFAULTS
 }
 
 /** Spotlights over postcards on walls. */
+export type SpotLook = Omit<SpotSettings, 'on'>;
+
 export interface SpotSettings {
   on: boolean;
   power: number; // 1 = normal
