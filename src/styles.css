@@ -66,13 +66,17 @@ label { display: block; color: var(--muted); font-size: 12px; margin: 10px 0 4px
 .panel { position: absolute; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--shadow); backdrop-filter: blur(6px); }
 
 .topbar { top: 12px; left: 12px; right: 12px; height: 48px; display: flex; align-items: center; gap: 8px; padding: 0 8px; }
-.topbar .name { border: none; background: transparent; font-weight: 600; width: 220px; padding: 4px 6px; }
+.topbar .name { border: none; background: transparent; font-weight: 600; flex: 0 1 220px; min-width: 70px; width: 220px; padding: 4px 6px; text-overflow: ellipsis; }
+.topbar .seg { flex: none; }
+.topbar .seg button { white-space: nowrap; }
 .topbar .name:hover, .topbar .name:focus { background: #f2efea; }
 .topbar .grow { flex: 1; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .seg button { border: none; border-radius: 0; padding: 6px 12px; }
 .seg button + button { border-left: 1px solid var(--line); }
-.topbar .modes { position: absolute; left: 50%; transform: translateX(-50%); }
+.topbar .side { flex: 1 1 0; display: flex; align-items: center; gap: 8px; min-width: 0; }
+.topbar .side.right { justify-content: flex-end; }
+.topbar .modes { flex: none; }
 .topbar .modes button { display: inline-flex; align-items: center; gap: 6px; padding: 6px 16px; font-weight: 500; }
 .topbar .modes svg { width: 16px; height: 16px; stroke: currentColor; }
 .topbar .modes button:last-child svg { fill: currentColor; }

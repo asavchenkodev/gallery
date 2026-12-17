@@ -84,6 +84,7 @@ export function TopBar() {
   };
   return (
     <div className="panel topbar">
+      <div className="side">
       <button className="ghost icon-btn" data-tip="All galleries" onClick={goHome}>
         <Icon name="home" />
       </button>
@@ -104,6 +105,7 @@ export function TopBar() {
           ))}
         </div>
       )}
+      </div>
       <div className="seg modes">
         <button className={s.screen === 'build' ? 'on' : ''} onClick={() => s.set({ screen: 'build' })} title="Build your gallery">
           <Icon name="build" /> Build
@@ -112,7 +114,7 @@ export function TopBar() {
           <Icon name="play" /> Visit
         </button>
       </div>
-      <div className="grow" />
+      <div className="side right">
       {s.screen === 'build' && (
         <>
           <ViewControls />
@@ -131,6 +133,7 @@ export function TopBar() {
       <button onClick={() => exportMuseum(m.id)} title="Download a backup file with all images">
         Export
       </button>
+      </div>
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import { useFrame, useThree } from '@react-three/fiber';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { bounds, clampOpening, onWall, OPENING_DEFAULTS, pointOnWall, projectToWall, snap, uid, wallFrame, wallLength } from '../geometry';
+import { bounds, clampOpening, distToSegment, onWall, OPENING_DEFAULTS, pointOnWall, projectToWall, snap, uid, wallFrame, wallLength } from '../geometry';
 import { fitToWall } from '../decorFit';
 import { addWalls, removeOverlaps, roomWalls, styleProps } from '../library';
 import { getMuseum, useStore } from '../store';
@@ -21,9 +21,13 @@ type Drag =
   | { kind: 'wall' | 'room' | 'floor'; start: Point }
   | { kind: 'move'; pick: Pick; start: Point; moved: boolean; sx: number; sy: number; orig: Museum };
 
+/** Helper marks while drawing walls: a ring where it snaps, lines where it lines up. */
+type SnapMark = { at: Point; type: 'end' | 'line' | 'grid'; guides: [Point, Point][] };
+
 type Preview =
-  | { kind: 'line'; a: Point; b: Point }
-  | { kind: 'rect'; a: Point; b: Point; fill: boolean }
+  | { kind: 'line'; a: Point; b: Point; mark?: SnapMark }
+  | { kind: 'rect'; a: Point; b: Point; fill: boolean; mark?: SnapMark }
+  | { kind: 'point'; mark: SnapMark }
   | { kind: 'opening'; o: Opening; wall: Wall }
   | { kind: 'exhibit'; e: Exhibit }
   | { kind: 'plaque'; p: Plaque }
@@ -89,13 +93,49 @@ export function BuildControls() {
   };
   const grid = () => getMuseum().settings.gridSize;
   const snapP = (p: Point, g = grid()): Point => ({ x: snap(p.x, g), z: snap(p.z, g) });
-  /** Wall end: straight along x or z, unless you drag far to the side. */
-  const wallEnd = (a: Point, p: Point) => {
-    const dx = p.x - a.x, dz = p.z - a.z;
-    if (Math.abs(dz) < Math.abs(dx) * 0.45) return snapP({ x: p.x, z: a.z });
-    if (Math.abs(dx) < Math.abs(dz) * 0.45) return snapP({ x: a.x, z: p.z });
-    return snapP(p);
+  /**
+   * Snap for walls and rooms. First the ends of other walls, then a point on a wall,
+   * then the grid, lined up with the ends of other walls.
+   * from: start of the wall being drawn. Then it stays straight along x or z unless you drag far to the side.
+   */
+  const smartSnap = (p: Point, from?: Point): SnapMark => {
+    const s = useStore.getState();
+    const m = getMuseum();
+    const near = m.walls.filter((w) => lv(w) === s.level || lv(w) === s.level - 1);
+    const ends = near.flatMap((w) => [w.a, w.b]).filter((e) => !from || Math.hypot(e.x - from.x, e.z - from.z) > 0.01);
+    let best: Point | null = null, bd = 0.45;
+    for (const e of ends) {
+      const d = Math.hypot(e.x - p.x, e.z - p.z);
+      if (d < bd) [best, bd] = [e, d];
+    }
+    if (best) return { at: { ...best }, type: 'end', guides: [] };
+    for (const w of near) {
+      if (lv(w) !== s.level) continue;
+      const r = distToSegment(p, w.a, w.b);
+      if (r.d < 0.3) return { at: { x: Math.round(r.cx * 20) / 20, z: Math.round(r.cz * 20) / 20 }, type: 'line', guides: [] };
+    }
+    // grid, straight from the start when drawing
+    let q = snapP(p);
+    let lockX = false, lockZ = false;
+    if (from) {
+      const dx = p.x - from.x, dz = p.z - from.z;
+      if (Math.abs(dz) < Math.abs(dx) * 0.45) [q, lockZ] = [snapP({ x: p.x, z: from.z }), true];
+      else if (Math.abs(dx) < Math.abs(dz) * 0.45) [q, lockX] = [snapP({ x: from.x, z: p.z }), true];
+    }
+    // line up with wall ends nearby
+    const guides: [Point, Point][] = [];
+    let ax: Point | null = null, az: Point | null = null;
+    for (const e of ends) {
+      if (!lockX && Math.abs(e.x - p.x) < 0.3 && (!ax || Math.abs(e.z - p.z) < Math.abs(ax.z - p.z))) ax = e;
+      if (!lockZ && Math.abs(e.z - p.z) < 0.3 && (!az || Math.abs(e.x - p.x) < Math.abs(az.x - p.x))) az = e;
+    }
+    if (ax) q = { ...q, x: ax.x };
+    if (az) q = { ...q, z: az.z };
+    if (ax) guides.push([ax, q]);
+    if (az) guides.push([az, q]);
+    return { at: q, type: 'grid', guides };
   };
+  const wallEnd = (a: Point, p: Point) => smartSnap(p, a).at;
 
   /** Where a postcard would go for the current ray: a wall, a table, a stand or a case. */
   const exhibitTarget = (base: Exhibit | null, postcardId: string) => {
@@ -158,7 +198,7 @@ export function BuildControls() {
         case 'wall':
         case 'room':
         case 'floor':
-          drag.current = { kind: s.tool, start: s.tool === 'floor' ? g : snapP(g) };
+          drag.current = { kind: s.tool, start: s.tool === 'floor' ? g : smartSnap(g).at };
           return;
         case 'opening': {
           const t = openingTarget();
@@ -259,8 +299,14 @@ export function BuildControls() {
         placeCamera();
         return;
       }
-      if (d?.kind === 'wall') return setPreview({ kind: 'line', a: d.start, b: wallEnd(d.start, g) });
-      if (d?.kind === 'room') return setPreview({ kind: 'rect', a: d.start, b: snapP(g), fill: false });
+      if (d?.kind === 'wall') {
+        const mark = smartSnap(g, d.start);
+        return setPreview({ kind: 'line', a: d.start, b: mark.at, mark });
+      }
+      if (d?.kind === 'room') {
+        const mark = smartSnap(g);
+        return setPreview({ kind: 'rect', a: d.start, b: mark.at, fill: false, mark });
+      }
       if (d?.kind === 'floor') {
         const gs = grid();
         const a = { x: Math.floor(Math.min(d.start.x, g.x) / gs) * gs, z: Math.floor(Math.min(d.start.z, g.z) / gs) * gs };
@@ -313,6 +359,7 @@ export function BuildControls() {
         const k = s.skylightKind;
         return setPreview({ kind: 'skylight', s: { id: 'ghost', kind: k, center: snapP(g), width: k === 'grid' ? 4 : 3, depth: 3 } });
       }
+      if (s.tool === 'wall' || s.tool === 'room') return setPreview({ kind: 'point', mark: smartSnap(g) });
       if (s.tool === 'floor') {
         const gs = grid();
         const a = { x: Math.floor(g.x / gs) * gs, z: Math.floor(g.z / gs) * gs };
@@ -337,7 +384,7 @@ export function BuildControls() {
         }
       }
       if (d.kind === 'room' && g) {
-        const b = snapP(g);
+        const b = smartSnap(g).at;
         if (Math.abs(b.x - d.start.x) >= 1 && Math.abs(b.z - d.start.z) >= 1) s.change((m) => addWalls(m, roomWalls(d.start, b, undefined, s.wallStyle).map((w) => ({ ...w, ...lvl(s.level) }))));
       }
       if (d.kind === 'floor' && g) paintFloor(d.start, g);
@@ -849,12 +896,37 @@ function SkylightMark({ s, selected, ghost }: { s: Skylight; selected?: boolean;
   );
 }
 
+/** Ring at the snap point and thin lines to the wall ends it lines up with. */
+function SnapView({ m }: { m: SnapMark }) {
+  const color = m.type === 'end' ? '#22a06b' : m.type === 'line' ? '#2f6bff' : '#8a8780';
+  return (
+    <group>
+      <mesh position={[m.at.x, 0.03, m.at.z]} rotation={[-Math.PI / 2, 0, 0]}>
+        <ringGeometry args={[m.type === 'grid' ? 0.08 : 0.14, m.type === 'grid' ? 0.12 : 0.2, 32]} />
+        <meshBasicMaterial color={color} depthTest={false} transparent />
+      </mesh>
+      {m.guides.map(([a, b], i) => {
+        const len = Math.hypot(b.x - a.x, b.z - a.z);
+        if (len < 0.05) return null;
+        return (
+          <mesh key={i} position={[(a.x + b.x) / 2, 0.03, (a.z + b.z) / 2]} rotation={[-Math.PI / 2, 0, -Math.atan2(b.z - a.z, b.x - a.x)]}>
+            <planeGeometry args={[len, 0.03]} />
+            <meshBasicMaterial color="#2f6bff" transparent opacity={0.7} depthTest={false} />
+          </mesh>
+        );
+      })}
+    </group>
+  );
+}
+
 function PreviewView({ p }: { p: Preview }) {
   if (!p) return null;
+  if (p.kind === 'point') return <SnapView m={p.mark} />;
   if (p.kind === 'line') {
     const len = Math.hypot(p.b.x - p.a.x, p.b.z - p.a.z);
     return (
       <>
+        {p.mark && <SnapView m={p.mark} />}
         <mesh position={[(p.a.x + p.b.x) / 2, 0.6, (p.a.z + p.b.z) / 2]} rotation={[0, -Math.atan2(p.b.z - p.a.z, p.b.x - p.a.x), 0]}>
           <boxGeometry args={[Math.max(0.05, len), 1.2, 0.2]} />
           <meshBasicMaterial color="#2f6bff" transparent opacity={0.35} />
@@ -875,6 +947,7 @@ function PreviewView({ p }: { p: Preview }) {
     const walls = roomWalls(p.a, p.b);
     return (
       <>
+        {p.mark && <SnapView m={p.mark} />}
         {walls.map((wl, i) => {
           const l = wallLength(wl);
           return (
