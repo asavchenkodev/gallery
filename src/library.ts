@@ -6,6 +6,7 @@ import { lv, placementLevel } from './levels';
 import { fitToWall } from './decorFit';
 import { addImage, editImage, makeSampleBack, makeSampleCard } from './images';
 import { useStore, type ImageInfo } from './store';
+import { dropImageTexture } from './scene/textures';
 import type { Decor, ImageAsset, ModelAsset, Museum, Point, Postcard, Wall, WallStyle } from './types';
 
 export const WHITE = '#f3f1ec';
@@ -263,6 +264,13 @@ export async function deleteMuseum(id: string) {
   await db.museums.delete(id);
 }
 
+/** Free an image that is not used any more: its object URLs and its 3D texture. */
+function freeImage(info: ImageInfo) {
+  URL.revokeObjectURL(info.full);
+  URL.revokeObjectURL(info.thumb);
+  dropImageTexture(info.full);
+}
+
 function addInfo(a: ImageAsset) {
   useStore.setState((s) => ({ images: { ...s.images, [a.id]: toInfo(a) } }));
 }
@@ -294,7 +302,7 @@ export async function applyImageEdit(id: string, rotation: ImageAsset['rotation'
   if (!a) return;
   const old = useStore.getState().images[id];
   useStore.setState((s) => ({ images: { ...s.images, [id]: toInfo(a) } }));
-  if (old) setTimeout(() => { URL.revokeObjectURL(old.full); URL.revokeObjectURL(old.thumb); }, 2000);
+  if (old) setTimeout(() => freeImage(old), 2000);
 }
 
 export function updatePostcard(id: string, patch: Partial<Postcard>) {
@@ -326,7 +334,7 @@ export async function deletePostcard(id: string) {
   await db.images.bulkDelete(imgs);
   const images = { ...useStore.getState().images };
   for (const i of imgs) {
-    if (images[i]) { URL.revokeObjectURL(images[i].full); URL.revokeObjectURL(images[i].thumb); }
+    if (images[i]) freeImage(images[i]);
     delete images[i];
   }
   const postcards = { ...useStore.getState().postcards };

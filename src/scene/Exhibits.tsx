@@ -1,31 +1,25 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { memo, useEffect, useState, type ReactNode } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import * as THREE from 'three';
 import { exhibitOuter, onWall } from '../geometry';
 import { poseOf, type Pose } from '../placement';
 import { useStore } from '../store';
 import type { Exhibit, Plaque } from '../types';
-import { labelTexture, plaqueTexture } from './textures';
+import { imageTextureNow, labelTexture, loadImageTexture, plaqueTexture } from './textures';
+import { useDisposable } from './dispose';
 import { useViewHeight } from './Walls';
 import { byLevel, LevelGroup } from './LevelGroup';
 import { placementLevel } from '../levels';
 
-const texCache = new Map<string, THREE.Texture>();
-const loader = new THREE.TextureLoader();
-
 /** Load an image texture once and share it. */
 export function useImageTexture(url: string | undefined) {
-  const [tex, setTex] = useState<THREE.Texture | null>(url ? texCache.get(url) ?? null : null);
+  const [tex, setTex] = useState<THREE.Texture | null>(url ? imageTextureNow(url) : null);
   useEffect(() => {
     if (!url) return setTex(null);
-    const hit = texCache.get(url);
+    const hit = imageTextureNow(url);
     if (hit) return setTex(hit);
     let alive = true;
-    loader.load(url, (t) => {
-      t.colorSpace = THREE.SRGBColorSpace;
-      t.anisotropy = 8;
-      texCache.set(url, t);
-      if (alive) setTex(t);
-    }, undefined, () => console.warn('Image did not load', url));
+    loadImageTexture(url).then((t) => alive && setTex(t), () => console.warn('Image did not load', url));
     return () => {
       alive = false;
     };
@@ -76,19 +70,25 @@ function PoseGroup({ pose, children }: { pose: Pose; children: ReactNode }) {
   );
 }
 
-export function ExhibitMesh({ e, ghost = false, hovered = false, selected = false }: { e: Exhibit; ghost?: boolean; hovered?: boolean; selected?: boolean }) {
+/** Where a placed item is. Re-renders only when its own pose changes, not on every museum change. */
+const usePose = (p: Exhibit['placement']) => useStore(useShallow((s) => poseOf(p, s.museum!)));
+
+export const ExhibitMesh = memo(function ExhibitMesh({ e, ghost = false, hovered = false, selected = false }: { e: Exhibit; ghost?: boolean; hovered?: boolean; selected?: boolean }) {
   const card = useStore((s) => s.postcards[e.postcardId]);
   const info = useStore((s) => (card ? s.images[card.frontImageId] : undefined));
-  const museum = useStore((s) => s.museum)!;
   const tex = useImageTexture(info?.full);
-  const pose = poseOf(e.placement, museum);
+  const pose = usePose(e.placement);
+  const where = card ? [[card.place, card.country].filter(Boolean).join(', '), card.date].filter(Boolean).join(' · ') : '';
+  const showLabel = !!card && !ghost && e.placement.kind === 'wall' && !!(card.title || card.from || where || card.note);
+  const labelTex = useDisposable(
+    () => (showLabel ? labelTexture({ title: card.title, from: card.from, where, note: card.note }) : null),
+    [showLabel, card?.title, card?.from, where, card?.note],
+    (t) => t?.dispose(),
+  );
   if (!pose || !card) return null;
   const aspect = info ? info.width / info.height : 1.4;
   const o = exhibitOuter(e, aspect);
   const pick = ghost ? undefined : { pick: { type: 'exhibit', id: e.id } };
-  const where = [[card.place, card.country].filter(Boolean).join(', '), card.date].filter(Boolean).join(' · ');
-  const label = { title: card.title, from: card.from, where, note: card.note };
-  const showLabel = !ghost && e.placement.kind === 'wall' && (card.title || card.from || where || card.note);
   const glow = hovered || selected;
   const front = e.frame === 'none' ? 0.023 : 0.033;
   // lying flat: no shadow box behind, thinner
@@ -98,7 +98,7 @@ export function ExhibitMesh({ e, ghost = false, hovered = false, selected = fals
     <PoseGroup pose={pose}>
       <group position={[0, 0, base]}>
         {glow && (
-          <mesh position={[0, 0, flat ? 0.013 : 0.004]}>
+          <mesh position={[0, 0, flat ? 0.013 : 0.004]} userData={{ noPick: true }}>
             <planeGeometry args={[o.w + 0.08, o.h + 0.08]} />
             <meshBasicMaterial color={selected ? '#2f6bff' : '#ffe9b0'} transparent opacity={0.55} toneMapped={false} />
           </mesh>
@@ -122,18 +122,17 @@ export function ExhibitMesh({ e, ghost = false, hovered = false, selected = fals
         {showLabel && (
           <mesh position={[o.w / 2 + 0.18, -o.h / 2 + 0.09, 0.006]} userData={pick}>
             <boxGeometry args={[0.18, 0.18, 0.006]} />
-            <meshStandardMaterial map={labelTexture(label)} roughness={0.8} />
+            <meshStandardMaterial map={labelTex} roughness={0.8} />
           </mesh>
         )}
       </group>
     </PoseGroup>
   );
-}
+});
 
-export function PlaqueMesh({ p, ghost = false, selected = false }: { p: Plaque; ghost?: boolean; selected?: boolean }) {
-  const museum = useStore((s) => s.museum)!;
-  const pose = poseOf(p.placement, museum);
-  const t = useMemo(() => plaqueTexture(p.text, p.style, p.color), [p.text, p.style, p.color]);
+export const PlaqueMesh = memo(function PlaqueMesh({ p, ghost = false, selected = false }: { p: Plaque; ghost?: boolean; selected?: boolean }) {
+  const pose = usePose(p.placement);
+  const t = useDisposable(() => plaqueTexture(p.text, p.style, p.color), [p.text, p.style, p.color], (t) => t.tex.dispose());
   if (!pose) return null;
   const h = p.width / t.aspect;
   const pick = ghost ? undefined : { pick: { type: 'plaque', id: p.id } };
@@ -158,7 +157,7 @@ export function PlaqueMesh({ p, ghost = false, selected = false }: { p: Plaque; 
       </mesh>
     </PoseGroup>
   );
-}
+});
 
 export function Plaques() {
   const m = useStore((s) => s.museum)!;

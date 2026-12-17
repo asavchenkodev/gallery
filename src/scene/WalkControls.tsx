@@ -362,8 +362,10 @@ export function WalkControls() {
     let hover: string | null = null;
     let thing: State['hoverThing'] = null;
     for (const h of hits) {
+      if (seeThrough(h.object)) continue; // glass, rails, glow
       const pk = findPick(h.object);
-      if (!pk || (pk.type === 'decor' && pk.id === s.seatId)) continue;
+      if (!pk) break; // a post, floor or ceiling is in the way
+      if (pk.type === 'decor' && pk.id === s.seatId) continue;
       if (pk.type === 'exhibit') hover = pk.id;
       if (pk.type === 'decor' && h.distance < 3) {
         const d = s.museum!.decor.find((x) => x.id === pk.id);
@@ -379,6 +381,12 @@ export function WalkControls() {
   return null;
 }
 
+/** Glass and similar parts: the view goes through them. */
+function seeThrough(o: THREE.Object3D | null) {
+  for (; o; o = o.parent) if (o.userData?.noPick) return true;
+  return false;
+}
+
 /** The grabbed postcard follows your view along walls, tables and cases. */
 function moveGrabbed(id: string, hits: THREE.Intersection[]) {
   const s = useStore.getState();
@@ -389,10 +397,15 @@ function moveGrabbed(id: string, hits: THREE.Intersection[]) {
     skip: id,
     angle: e.placement.kind === 'wall' ? 0 : e.placement.angle,
   });
-  if (!placement) return;
+  // Change the museum only when the spot is new. A change every frame redraws the whole scene.
+  if (!placement || samePlacement(placement, e.placement)) return;
   s.change((mm) => {
     const x = mm.exhibits.find((x) => x.id === id);
     if (x) x.placement = placement;
   }, false);
 }
 
+function samePlacement(a: object, b: object) {
+  const ka = Object.keys(a) as (keyof typeof a)[];
+  return ka.length === Object.keys(b).length && ka.every((k) => a[k] === b[k]);
+}

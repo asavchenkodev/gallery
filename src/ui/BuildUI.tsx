@@ -1,3 +1,4 @@
+import { captureScene } from '../scene/Scene';
 import { useRef, useState } from 'react';
 import { clampOpening, onWall, OPENING_DEFAULTS, wallLength } from '../geometry';
 import { db } from '../db';
@@ -141,7 +142,7 @@ export function TopBar() {
 /** Small picture of the museum for the Home screen. */
 export async function savePreview() {
   const m = useStore.getState().museum;
-  const c = document.querySelector('canvas');
+  const c = captureScene(); // the canvas does not keep its picture, so draw a frame now
   if (!m || !c) return;
   const small = document.createElement('canvas');
   small.width = 480;

@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { useStore } from '../store';
 import { byLevel, LevelGroup } from './LevelGroup';
@@ -9,6 +9,7 @@ import { assetScene, assetSceneNow, modelScene } from '../models';
 import { HOSTS } from '../placement';
 import { ASSET_BY_ID } from '../catalog';
 import { floorTexture, signTexture } from './textures';
+import { useDisposable } from './dispose';
 import { SIGN_DEFAULTS } from '../catalog';
 
 /** Curved "waterfall" bench made from one bent wooden board. */
@@ -279,8 +280,9 @@ function Tree() {
 function FloorSign({ d }: { d: Decor }) {
   const def = SIGN_DEFAULTS.sign;
   const W = 0.62, H = 0.44;
-  const t = signTexture(d.text ?? def.text, d.arrow ?? def.arrow, d.color ?? def.color, W / H);
-  const back = signTexture(d.text ?? def.text, mirror(d.arrow ?? def.arrow), d.color ?? def.color, W / H);
+  const text = d.text ?? def.text, arrow = d.arrow ?? def.arrow, color = d.color ?? def.color;
+  const t = useDisposable(() => signTexture(text, arrow, color, W / H), [text, arrow, color], (x) => x.tex.dispose());
+  const back = useDisposable(() => signTexture(text, mirror(arrow), color, W / H), [text, arrow, color], (x) => x.tex.dispose());
   return (
     <group>
       <mesh position={[0, 0.015, 0]} castShadow receiveShadow>
@@ -330,7 +332,8 @@ function ArrowSign({ d }: { d: Decor }) {
   }, []);
   const color = d.color ?? def.color;
   // text without the drawn arrow: the board shape is the arrow
-  const front = signTexture(d.text ?? def.text, 'none', color, (W - H / 2) / H);
+  const text = d.text ?? def.text;
+  const front = useDisposable(() => signTexture(text, 'none', color, (W - H / 2) / H), [text, color], (x) => x.tex.dispose());
   return (
     <group>
       <mesh position={[0, 0.015, 0]} castShadow receiveShadow>
@@ -752,7 +755,7 @@ function usePokeMotion(d: Decor) {
   return ref;
 }
 
-export function DecorItem({ d, onBench, ghost }: { d: Decor; onBench: boolean; ghost?: boolean }) {
+export const DecorItem = memo(function DecorItem({ d, onBench, ghost }: { d: Decor; onBench: boolean; ghost?: boolean }) {
   const selected = useStore((s) => s.selected?.type === 'decor' && s.selected.id === d.id);
   const danger = useStore((s) => s.hover?.type === 'decor' && s.hover.id === d.id);
   const y = d.kind === 'cat' && onBench ? 0.45 : 0;
@@ -795,7 +798,7 @@ export function DecorItem({ d, onBench, ghost }: { d: Decor; onBench: boolean; g
       )}
     </group>
   );
-}
+});
 
 export function DecorItems() {
   const list = useStore((s) => s.museum!.decor);

@@ -196,7 +196,7 @@ export const useStore = create<State>((set, get) => ({
 let timer: number | undefined;
 useStore.subscribe((s, prev) => {
   if (!s.museum || s.museum === prev.museum || prev.museum?.id !== s.museum.id) return;
-  useStore.setState({ saveState: 'saving' });
+  if (s.saveState !== 'saving') useStore.setState({ saveState: 'saving' });
   clearTimeout(timer);
   timer = window.setTimeout(async () => {
     const m = useStore.getState().museum;

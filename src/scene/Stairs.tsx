@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
+import { useDisposable } from './dispose';
 import { holeRails, levelY, stairProblems, stairShape, type Step } from '../levels';
 import { useStore } from '../store';
 import type { Museum, Stair } from '../types';
@@ -8,7 +9,7 @@ import { floorTexture } from './textures';
 
 /** One step. Boxes are solid down to the floor, like a built stair. Spiral steps are thin wedges. */
 function StepMesh({ s, rise, mat }: { s: Step; rise: number; mat: THREE.Material }) {
-  const wedge = useMemo(() => {
+  const wedge = useDisposable(() => {
     if (s.shape !== 'sector') return null;
     const sh = new THREE.Shape();
     // shape in (x, -z), turned flat later
@@ -19,7 +20,7 @@ function StepMesh({ s, rise, mat }: { s: Step; rise: number; mat: THREE.Material
     sh.lineTo(pt(s.a1, s.r0).x, pt(s.a1, s.r0).y);
     sh.absarc(0, 0, s.r0, -s.a1, -s.a0, false);
     return new THREE.ExtrudeGeometry(sh, { depth: 0.06, bevelEnabled: false, curveSegments: 6 });
-  }, [s]);
+  }, [s], (g) => g?.dispose());
   if (s.shape === 'rect') {
     const h = s.top;
     return (
@@ -35,7 +36,7 @@ function StepMesh({ s, rise, mat }: { s: Step; rise: number; mat: THREE.Material
 export function StairMesh({ st, museum, ghost, selected, danger }: { st: Stair; museum: Museum; ghost?: boolean; selected?: boolean; danger?: boolean }) {
   const sh = useMemo(() => stairShape(st, museum), [st, museum.settings.wallHeight]); // eslint-disable-line react-hooks/exhaustive-deps
   const wood = floorTexture('light-oak');
-  const mat = useMemo(
+  const mat = useDisposable(
     () =>
       new THREE.MeshStandardMaterial({
         map: wood.map,

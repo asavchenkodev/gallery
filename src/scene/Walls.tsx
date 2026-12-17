@@ -1,10 +1,11 @@
-import { useMemo } from 'react';
+import { memo, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { distToSegment, roundArch, wallFrame, wallLength } from '../geometry';
 import { useStore } from '../store';
 import { byLevel, LevelGroup } from './LevelGroup';
 import type { Opening, Point, Wall, WallFinish } from '../types';
 import { wallTexture } from './textures';
+import { useDisposable } from './dispose';
 
 /** Height where walls are cut in Build mode. */
 export function useViewHeight(level?: number) {
@@ -180,8 +181,8 @@ function joined(p: Point, w: Wall, walls: Wall[]) {
 
 const WRAP = 0.006; // the baseboard goes a bit past a free end or a door side, so its end does not flicker with the wall
 
-function WallMesh({ wall, openings, height, selected, danger, darkTrim, freeA, freeB }: { wall: Wall; openings: Opening[]; height: number; selected: boolean; danger?: boolean; darkTrim: string; freeA: boolean; freeB: boolean }) {
-  const geo = useMemo(() => buildWallGeometry(wall, openings, height), [wall, openings, height]);
+const WallMesh = memo(function WallMesh({ wall, openings, height, selected, danger, darkTrim, freeA, freeB }: { wall: Wall; openings: Opening[]; height: number; selected: boolean; danger?: boolean; darkTrim: string; freeA: boolean; freeB: boolean }) {
+  const geo = useDisposable(() => buildWallGeometry(wall, openings, height), [wall, openings, height]);
   const f = wallFrame(wall);
   const base = useMemo(() => {
     const len = wallLength(wall);
@@ -216,7 +217,7 @@ function WallMesh({ wall, openings, height, selected, danger, darkTrim, freeA, f
         ))}
     </group>
   );
-}
+});
 
 const POST_LIFT = 0.003;
 
@@ -241,7 +242,7 @@ function crossing(p: Wall, q: Wall) {
 }
 
 /** Small square posts where walls meet at a corner, so corners look closed. A free wall end has no post. */
-function Posts({ walls, height }: { walls: Wall[]; height: number }) {
+const Posts = memo(function Posts({ walls, height }: { walls: Wall[]; height: number }) {
   const posts = useMemo(() => {
     const map = new Map<string, { x: number; z: number; t: number; colors: string[]; dirs: number[]; corner?: boolean }>();
     const add = (p: Point, w: Wall, t = w.thickness, corner = false) => {
@@ -288,22 +289,30 @@ function Posts({ walls, height }: { walls: Wall[]; height: number }) {
       ))}
     </>
   );
-}
+});
 
 export function Walls() {
-  const museum = useStore((s) => s.museum)!;
+  const allWalls = useStore((s) => s.museum!.walls);
+  const openings = useStore((s) => s.museum!.openings);
+  const full = useStore((s) => s.museum!.settings.wallHeight);
+  const evening = useStore((s) => s.museum!.settings.lightMood === 'evening');
   const selected = useStore((s) => s.selected);
   const hover = useStore((s) => s.hover);
   const height = useViewHeight();
   const cur = useStore((s) => s.level);
-  const full = museum.settings.wallHeight;
-  const evening = museum.settings.lightMood === 'evening';
-  const levels = useMemo(() => byLevel(museum.walls), [museum.walls]);
+  const levels = useMemo(() => byLevel(allWalls), [allWalls]);
+  // Keep the same list for a wall when its openings did not change, so its shape is not built again.
+  const prevByWall = useRef<Record<string, Opening[]>>({});
   const byWall = useMemo(() => {
     const map: Record<string, Opening[]> = {};
-    for (const o of museum.openings) (map[o.wallId] ??= []).push(o);
+    for (const o of openings) (map[o.wallId] ??= []).push(o);
+    for (const id in map) {
+      const old = prevByWall.current[id];
+      if (old && old.length === map[id].length && old.every((o, i) => o === map[id][i])) map[id] = old;
+    }
+    prevByWall.current = map;
     return map;
-  }, [museum.openings]);
+  }, [openings]);
   return (
     <group>
       {levels.map(([l, walls]) => (

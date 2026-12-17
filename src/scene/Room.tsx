@@ -1,5 +1,6 @@
 import { useFrame, useThree } from '@react-three/fiber';
-import { useEffect, useMemo, useRef } from 'react';
+import { memo, useEffect, useMemo, useRef } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { bounds, onWall, pointOnWall } from '../geometry';
@@ -8,6 +9,7 @@ import { clipToSlab, levelBox, levelHeight, levelY, lv, MAX_LEVELS, SLAB, slabOf
 import { useLevelShown } from './LevelGroup';
 import type { Exhibit, FloorMaterial, Museum, Skylight, SpotLook } from '../types';
 import { floorTexture, skyTexture } from './textures';
+import { useDisposable } from './dispose';
 
 export const MOODS = {
   day: {
@@ -44,9 +46,9 @@ function quadsGeometry(rects: [number, number, number, number][], meters: number
   return g;
 }
 
-function FloorMesh({ material, rects, y, top }: { material: FloorMaterial; rects: [number, number, number, number][]; y: number; top?: boolean }) {
+const FloorMesh = memo(function FloorMesh({ material, rects, y, top }: { material: FloorMaterial; rects: [number, number, number, number][]; y: number; top?: boolean }) {
   const tex = floorTexture(material);
-  const geo = useMemo(() => quadsGeometry(rects, tex.meters, y), [rects, tex.meters, y]);
+  const geo = useDisposable(() => quadsGeometry(rects, tex.meters, y), [rects, tex.meters, y]);
   // Painted floor lies just above the main floor. Polygon offset keeps it from flickering far away.
   return (
     <mesh geometry={geo} receiveShadow renderOrder={top ? 1 : 0}>
@@ -61,13 +63,17 @@ function FloorMesh({ material, rects, y, top }: { material: FloorMaterial; rects
       />
     </mesh>
   );
-}
+});
 
 export function Floors() {
   const m = useStore((s) => s.museum)!;
   const b = bounds(m);
   const pad = 30;
-  const base: [number, number, number, number][] = [[b.minX - pad, b.minZ - pad, b.maxX + pad, b.maxZ + pad]];
+  // Same list while the size stays the same, so the big floor is not built again on every change.
+  const base = useMemo<[number, number, number, number][]>(
+    () => [[b.minX - pad, b.minZ - pad, b.maxX + pad, b.maxZ + pad]],
+    [b.minX, b.minZ, b.maxX, b.maxZ],
+  );
   const grid = m.settings.gridSize;
   const areas = useMemo(
     () =>
@@ -102,7 +108,7 @@ export function Floors() {
 function Slab({ level, slab, material, y }: { level: number; slab: NonNullable<ReturnType<typeof slabOf>>; material: FloorMaterial; y: number }) {
   const tex = floorTexture(material);
   const T = 0.3;
-  const { geo, mats } = useMemo(() => {
+  const { geo, mats } = useDisposable(() => {
     const { x0, z0, x1, z1 } = slab.box;
     const sh = new THREE.Shape();
     sh.moveTo(x0, -z0);
@@ -120,7 +126,13 @@ function Slab({ level, slab, material, y }: { level: number; slab: NonNullable<R
       new THREE.MeshStandardMaterial({ color: '#ece8e1', roughness: 0.9 }),
     ];
     return { geo, mats };
-  }, [slab, tex]);
+  }, [slab, material], ({ geo, mats }) => {
+    geo.dispose();
+    for (const m of mats) {
+      m.map?.dispose(); // the cloned texture
+      m.dispose();
+    }
+  });
   // extruded along +z, turned flat: top face ends at y
   return <mesh geometry={geo} material={mats} position={[0, y - T, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow castShadow userData={{ floorLevel: level }} />;
 }
@@ -192,9 +204,10 @@ export function Ceiling() {
   const mood = MOODS[m.settings.lightMood];
   const h = m.settings.wallHeight;
   const depth = SLAB - 0.03; // a bit thinner than the floor above, so their tops never flicker
-  const levels = useMemo(
+  const levels = useDisposable(
     () => Array.from({ length: MAX_LEVELS }, (_, l) => ceilingGeometry(m, depth, l)).map((c, l) => c && { ...c, y: levelY(m, l) + h }),
-    [m.walls, m.floors, m.skylights, m.stairs, h], // eslint-disable-line react-hooks/exhaustive-deps
+    [m.walls, m.floors, m.skylights, m.stairs, h],
+    (list) => list.forEach((c) => c?.geo.dispose()),
   );
   return (
     <group>
@@ -323,8 +336,7 @@ export function spotOf(e: Exhibit): SpotLook {
 }
 
 export function Lighting({ visit }: { visit: boolean }) {
-  const m = useStore((s) => s.museum)!;
-  const mood = MOODS[m.settings.lightMood];
+  const mood = MOODS[useStore((s) => s.museum!.settings.lightMood)];
   const { scene, gl, camera } = useThree();
   const sun = useRef<THREE.DirectionalLight>(null!);
   const spots = useRef<(THREE.SpotLight | null)[]>([]);
@@ -346,7 +358,7 @@ export function Lighting({ visit }: { visit: boolean }) {
   }, [scene, mood, visit]);
 
   // Sun and its shadow box follow the museum size.
-  const b = bounds(m);
+  const b = useStore(useShallow((s) => bounds(s.museum!)));
   const cx = (b.minX + b.maxX) / 2, cz = (b.minZ + b.maxZ) / 2;
   const r = Math.hypot(b.maxX - b.minX, b.maxZ - b.minZ) / 2 + 3;
   const dir = new THREE.Vector3(Math.cos(mood.sunElev) * Math.sin(mood.sunAzim), Math.sin(mood.sunElev), Math.cos(mood.sunElev) * Math.cos(mood.sunAzim));

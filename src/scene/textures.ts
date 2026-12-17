@@ -16,6 +16,13 @@ function rand(seed: number) {
 function canvasTexture(key: string, size: number, draw: (g: CanvasRenderingContext2D, r: () => number) => void, srgb = true) {
   const hit = cache.get(key);
   if (hit) return hit;
+  const t = drawTexture(key, size, draw, srgb);
+  cache.set(key, t);
+  return t;
+}
+
+/** A new texture drawn in code. Not kept: the caller must dispose it. */
+function drawTexture(key: string, size: number, draw: (g: CanvasRenderingContext2D, r: () => number) => void, srgb = true) {
   const c = document.createElement('canvas');
   c.width = c.height = size;
   const g = c.getContext('2d')!;
@@ -24,7 +31,6 @@ function canvasTexture(key: string, size: number, draw: (g: CanvasRenderingConte
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.anisotropy = 8;
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  cache.set(key, t);
   return t;
 }
 
@@ -200,11 +206,9 @@ export function skyTexture(mood: 'day' | 'evening') {
   });
 }
 
-/** Text label texture for the small card beside a postcard. */
-/** Label next to a postcard, like in an art gallery: title, from, place and date, note. */
+/** Label next to a postcard, like in an art gallery: title, from, place and date, note. New texture: dispose it. */
 export function labelTexture(l: { title: string; from?: string; where?: string; note?: string }) {
-  const key = 'label2:' + [l.title, l.from, l.where, l.note].join('|');
-  return canvasTexture(key, 512, (g) => {
+  return drawTexture('label', 512, (g) => {
     g.fillStyle = '#fbfaf7';
     g.fillRect(0, 0, 512, 512);
     let y = 62;
@@ -433,13 +437,8 @@ export function realTexture(id: string): RealTexture {
   return t;
 }
 
-const signCache = new Map<string, { tex: THREE.CanvasTexture; aspect: number }>();
-
-/** Sign face: your text and an arrow on a colored board. aspect = width / height. */
+/** Sign face: your text and an arrow on a colored board. aspect = width / height. New texture: dispose it. */
 export function signTexture(text: string, arrow: 'none' | 'left' | 'up' | 'right', color: string, aspect: number) {
-  const key = [text, arrow, color, aspect].join('|');
-  const hit = signCache.get(key);
-  if (hit) return hit;
   const H = 256;
   const W = Math.round(H * aspect);
   const c = document.createElement('canvas');
@@ -485,7 +484,38 @@ export function signTexture(text: string, arrow: 'none' | 'left' | 'up' | 'right
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.anisotropy = 8;
-  const out = { tex, aspect };
-  signCache.set(key, out);
-  return out;
+  return { tex, aspect };
+}
+
+// ---------- Postcard images ----------
+
+const imageLoader = new THREE.TextureLoader();
+const images = new Map<string, THREE.Texture>();
+const loading = new Map<string, Promise<THREE.Texture>>();
+
+/** The image texture if it is loaded. */
+export const imageTextureNow = (url: string) => images.get(url) ?? null;
+
+/** Load an image texture once and share it. */
+export function loadImageTexture(url: string) {
+  let p = loading.get(url);
+  if (!p) {
+    p = imageLoader.loadAsync(url).then((t) => {
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 8;
+      if (loading.get(url) === p) images.set(url, t); // not dropped while loading
+      else t.dispose();
+      return t;
+    });
+    loading.set(url, p);
+    p.catch(() => loading.delete(url));
+  }
+  return p;
+}
+
+/** Free the GPU memory of an image that is not used any more (edited or deleted). */
+export function dropImageTexture(url: string) {
+  images.get(url)?.dispose();
+  images.delete(url);
+  loading.delete(url);
 }
