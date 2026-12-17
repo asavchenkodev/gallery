@@ -127,7 +127,7 @@ export function onStep(p: Point, s: Step) {
 
 export type Rect = { x0: number; z0: number; x1: number; z1: number };
 
-/** Box around the walls and painted floor of one level, or null when it has none. */
+/** Box around the walls of one level. With no walls, the box around its painted floor. Null when it has none. */
 export function levelBox(m: Museum, level: number): Rect | null {
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
   for (const w of m.walls) {
@@ -138,7 +138,8 @@ export function levelBox(m: Museum, level: number): Rect | null {
       z0 = Math.min(z0, p.z - t); z1 = Math.max(z1, p.z + t);
     }
   }
-  // Painted floor on this level counts too, so you can stand on it.
+  if (isFinite(x0)) return { x0, z0, x1, z1 };
+  // No walls yet: painted floor makes the floor, so you can stand on it.
   const g = m.settings.gridSize;
   for (const f of m.floors) {
     if (lv(f) !== level) continue;
@@ -285,4 +286,33 @@ export function levelLinks(m: Museum) {
     else res.push({ level: l, ok: true });
   }
   return res;
+}
+
+/** Rectangles [x0, z0, x1, z1] minus a box. Gives up to 4 pieces per rectangle. */
+export function cutRects(rects: [number, number, number, number][], h: Rect) {
+  const out: [number, number, number, number][] = [];
+  for (const [x0, z0, x1, z1] of rects) {
+    if (h.x0 >= x1 || h.x1 <= x0 || h.z0 >= z1 || h.z1 <= z0) {
+      out.push([x0, z0, x1, z1]);
+      continue;
+    }
+    if (h.z0 > z0) out.push([x0, z0, x1, h.z0]);
+    if (h.z1 < z1) out.push([x0, h.z1, x1, z1]);
+    const za = Math.max(z0, h.z0), zb = Math.min(z1, h.z1);
+    if (h.x0 > x0) out.push([x0, za, h.x0, zb]);
+    if (h.x1 < x1) out.push([h.x1, za, x1, zb]);
+  }
+  return out;
+}
+
+/** Painted floor on an upper level stays inside its floor and leaves the stair holes open. */
+export function clipToSlab(m: Museum, level: number, rects: [number, number, number, number][]) {
+  const slab = slabOf(m, level);
+  if (!slab) return rects;
+  const b = slab.box;
+  let out = rects
+    .map(([x0, z0, x1, z1]) => [Math.max(x0, b.x0), Math.max(z0, b.z0), Math.min(x1, b.x1), Math.min(z1, b.z1)] as [number, number, number, number])
+    .filter(([x0, z0, x1, z1]) => x1 > x0 && z1 > z0);
+  for (const h of slab.holes) out = cutRects(out, h.box);
+  return out;
 }

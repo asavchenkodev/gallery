@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import * as THREE from 'three';
-import { distToSegment, roundArch, wallFrame } from '../geometry';
+import { distToSegment, roundArch, wallFrame, wallLength } from '../geometry';
 import { useStore } from '../store';
 import { byLevel, LevelGroup } from './LevelGroup';
 import type { Opening, Point, Wall, WallFinish } from '../types';
@@ -173,10 +173,25 @@ function surface(f: WallFinish | undefined) {
   return t;
 }
 
-function WallMesh({ wall, openings, height, selected, danger, darkTrim }: { wall: Wall; openings: Opening[]; height: number; selected: boolean; danger?: boolean; darkTrim: string }) {
+/** Is this wall end joined to another wall? A free end shows its end face. */
+function joined(p: Point, w: Wall, walls: Wall[]) {
+  return walls.some((q) => q !== w && distToSegment(p, q.a, q.b).d < q.thickness / 2 + 0.01);
+}
+
+const WRAP = 0.006; // the baseboard goes a bit past a free end or a door side, so its end does not flicker with the wall
+
+function WallMesh({ wall, openings, height, selected, danger, darkTrim, freeA, freeB }: { wall: Wall; openings: Opening[]; height: number; selected: boolean; danger?: boolean; darkTrim: string; freeA: boolean; freeB: boolean }) {
   const geo = useMemo(() => buildWallGeometry(wall, openings, height), [wall, openings, height]);
   const f = wallFrame(wall);
-  const base = useMemo(() => solidSpans(wall, openings, 0.04), [wall, openings]);
+  const base = useMemo(() => {
+    const len = wallLength(wall);
+    return solidSpans(wall, openings, 0.04).map(([a, b]) => {
+      // at a joined wall end the baseboard stops at the end, else it wraps a little
+      const ea = a < 0.001 ? (freeA ? WRAP : 0) : WRAP;
+      const eb = b > len - 0.001 ? (freeB ? WRAP : 0) : WRAP;
+      return [a - ea, b + eb] as [number, number];
+    });
+  }, [wall, openings, freeA, freeB]);
   const cap = useMemo(() => solidSpans(wall, openings, height - 0.01), [wall, openings, height]);
   const cut = height < 3;
   const tex = surface(wall.finish);
@@ -302,6 +317,8 @@ export function Walls() {
               selected={selected?.type === 'wall' && selected.id === w.id}
               danger={hover?.type === 'wall' && hover.id === w.id}
               darkTrim={evening ? '#3d3630' : '#5a5750'}
+              freeA={!joined(w.a, w, walls)}
+              freeB={!joined(w.b, w, walls)}
             />
           ))}
           <Posts walls={walls} height={l < cur ? full : height} />

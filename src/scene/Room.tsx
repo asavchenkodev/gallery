@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { bounds, onWall, pointOnWall } from '../geometry';
 import { useStore } from '../store';
-import { levelBox, levelHeight, levelY, lv, MAX_LEVELS, SLAB, slabOf, stairShape } from '../levels';
+import { clipToSlab, levelBox, levelHeight, levelY, lv, MAX_LEVELS, SLAB, slabOf, stairShape } from '../levels';
 import { useLevelShown } from './LevelGroup';
 import type { FloorMaterial, Museum, Skylight, SpotSettings } from '../types';
 import { floorTexture, skyTexture } from './textures';
@@ -77,12 +77,12 @@ export function Floors() {
           id: f.id,
           level: lv(f),
           material: f.material,
-          rects: f.cells.map((c) => {
+          rects: clipToSlab(m, lv(f), f.cells.map((c) => {
             const [i, j] = c.split(',').map(Number);
             return [i * grid, j * grid, (i + 1) * grid, (j + 1) * grid] as [number, number, number, number];
-          }),
+          })),
         })),
-    [m.floors, grid],
+    [m.floors, m.walls, m.stairs, grid], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const shown = useLevelShown();
   const H = levelHeight(m);
